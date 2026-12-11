@@ -1,0 +1,4559 @@
+<?xml version="1.0" encoding="utf-8"?>
+<roblox version="4"><Item class="Workspace" referent="RBX57"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="Players" referent="RBX56"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item><Item class="ReplicatedStorage" referent="RBX28"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX1"><Properties><string name="Name">Maps</string></Properties></Item><Item class="Folder" referent="RBX2"><Properties><string name="Name">AbilityAnimations</string></Properties></Item><Item class="Folder" referent="RBX25"><Properties><string name="Name">TVG_Remotes</string></Properties><Item class="RemoteEvent" referent="RBX3"><Properties><string name="Name">VoteOptions</string></Properties></Item><Item class="RemoteEvent" referent="RBX4"><Properties><string name="Name">CastVote</string></Properties></Item><Item class="RemoteEvent" referent="RBX5"><Properties><string name="Name">VoteUpdate</string></Properties></Item><Item class="RemoteEvent" referent="RBX6"><Properties><string name="Name">Roulette</string></Properties></Item><Item class="RemoteEvent" referent="RBX7"><Properties><string name="Name">Ability</string></Properties></Item><Item class="RemoteEvent" referent="RBX8"><Properties><string name="Name">AbilityFx</string></Properties></Item><Item class="RemoteEvent" referent="RBX9"><Properties><string name="Name">Notify</string></Properties></Item><Item class="RemoteEvent" referent="RBX10"><Properties><string name="Name">RoundResult</string></Properties></Item><Item class="RemoteEvent" referent="RBX11"><Properties><string name="Name">ShopAction</string></Properties></Item><Item class="RemoteEvent" referent="RBX12"><Properties><string name="Name">ShopSync</string></Properties></Item><Item class="RemoteEvent" referent="RBX13"><Properties><string name="Name">WeaponAction</string></Properties></Item><Item class="RemoteEvent" referent="RBX14"><Properties><string name="Name">WeaponFx</string></Properties></Item><Item class="RemoteEvent" referent="RBX15"><Properties><string name="Name">EmoteRequest</string></Properties></Item><Item class="RemoteEvent" referent="RBX16"><Properties><string name="Name">EmoteBroadcast</string></Properties></Item><Item class="RemoteEvent" referent="RBX17"><Properties><string name="Name">AbilityPlay</string></Properties></Item><Item class="RemoteEvent" referent="RBX18"><Properties><string name="Name">AdminCommand</string></Properties></Item><Item class="RemoteEvent" referent="RBX19"><Properties><string name="Name">AdminReply</string></Properties></Item><Item class="RemoteEvent" referent="RBX20"><Properties><string name="Name">PollStart</string></Properties></Item><Item class="RemoteEvent" referent="RBX21"><Properties><string name="Name">PollVote</string></Properties></Item><Item class="RemoteEvent" referent="RBX22"><Properties><string name="Name">PollUpdate</string></Properties></Item><Item class="RemoteEvent" referent="RBX23"><Properties><string name="Name">PollEnd</string></Properties></Item><Item class="RemoteEvent" referent="RBX24"><Properties><string name="Name">AdminMessage</string></Properties></Item></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">TVG_Config</string><ProtectedString name="Source"><![CDATA[-- TVG_Config (ModuleScript) | ReplicatedStorage
+-- Every number in Tiny VS Giant lives here. Change values freely.
+local Config = {}
+
+-- Round flow (seconds)
+Config.MinPlayers = 2
+Config.IntermissionTime = 30
+Config.VoteTime = 15
+Config.RouletteTime = 9 -- whole roulette phase (spin + reveal)
+Config.HideTime = 10 -- Giant is frozen while Tinies hide
+Config.RoundTime = 180 -- Tinies win if they survive this long
+Config.ResultTime = 6
+Config.MapChoices = 3
+
+-- Sizes / stats
+Config.GiantScale = 8
+Config.TinyScale = 0.4
+Config.GiantShrunkScale = 0.4
+Config.GiantMaxHealth = 500
+Config.GiantWalkSpeed = 24
+Config.TinyWalkSpeed = 16
+Config.EmoteCooldown = 3
+
+-- Abilities
+Config.Catch = { Cooldown = 5, Range = 28 }
+Config.Punch = { Cooldown = 5, Range = 22, Damage = 25 }
+Config.GiantTiny = { Duration = 30, Cooldown = 45 }
+Config.TinySpeed = { Duration = 10, Cooldown = 12, Speed = 34 }
+
+-- Rewards
+Config.Rewards = {
+	TinyWin = 100,
+	GiantWin = 200,
+	TinyRewardSurvivorsOnly = false, -- true = only Tinies still alive get paid
+}
+
+-- Pets (names must match models in ServerStorage > Pets and frames in PetShopGui)
+-- Stat: GiantTinyDuration | PunchCooldown | SpeedDuration | CatchCooldown
+Config.Pets = {
+	Cat = { Price = 500, Desc = "Giant's Tiny ability lasts +10s (30s -> 40s)", Stat = "GiantTinyDuration", Amount = 10 },
+	Dog = { Price = 400, Desc = "Tiny Punch cooldown -1.5s", Stat = "PunchCooldown", Amount = -1.5 },
+	Rabbit = { Price = 450, Desc = "Tiny Speed lasts +3s", Stat = "SpeedDuration", Amount = 3 },
+	Fox = { Price = 600, Desc = "Giant Catch cooldown -1.5s", Stat = "CatchCooldown", Amount = -1.5 },
+}
+
+-- Emotes. Each one has:
+--   Emoji     the emoji shown above the head (uses your EmoteTemplate BillboardGui)
+--   Sound     SoundId played from the player's head. These are PLACEHOLDER built-in sounds, replace with your own
+--             "rbxassetid://123" (or drop a Sound named exactly like the emote in ReplicatedStorage > EmoteSounds)
+--   Motion    built-in body animation: Wiggle, Shake, Spin, Sob, Bounce, Lean
+--   Animation OPTIONAL real AnimationId ("rbxassetid://123"). If set, it plays instead of Motion.
+--             Use an animation made for your rig type (R6 or R15).
+--   Volume    sound volume (0 to 1)
+Config.Emotes = {
+	Tongue = { Price = 100, Emoji = "🤪", Sound = "rbxasset://sounds/snap.mp3", Volume = 0.8, Motion = "Wiggle", Animation = "" },
+	Skull = { Price = 150, Emoji = "💀", Sound = "rbxasset://sounds/uuhhh.mp3", Volume = 0.8, Motion = "Shake", Animation = "" },
+	Clown = { Price = 200, Emoji = "🤡", Sound = "rbxasset://sounds/bass.wav", Volume = 0.8, Motion = "Spin", Animation = "" },
+	Cry = { Price = 250, Emoji = "😭", Sound = "rbxasset://sounds/splat.wav", Volume = 0.8, Motion = "Sob", Animation = "" },
+	Laugh = { Price = 300, Emoji = "😂", Sound = "rbxasset://sounds/victory.wav", Volume = 0.8, Motion = "Bounce", Animation = "" },
+	Cool = { Price = 400, Emoji = "😎", Sound = "rbxasset://sounds/bell.wav", Volume = 0.8, Motion = "Lean", Animation = "" },
+}
+
+-- Weapons (Tools in ServerStorage > Weapons use these names)
+Config.Weapons = {
+	Sword = { Price = 300, Desc = "Melee the Giant's legs", Damage = 15, Cooldown = 1, Range = 22 },
+	Gun = { Price = 800, Desc = "Shoot the Giant from afar", Damage = 8, Cooldown = 0.6, Range = 300 },
+	Grappling = { Price = 600, Desc = "Pull yourself to any spot", Cooldown = 3, Range = 150, Speed = 90 },
+}
+
+-- Robux dev products: create them in the Creator Hub and paste the IDs (0 = not set up yet)
+Config.RobuxProducts = {
+	Cash1000 = { ProductId = 0, Robux = 49, Cash = 1000, Desc = "$1,000 Cash" },
+	Cash5000 = { ProductId = 0, Robux = 199, Cash = 5000, Desc = "$5,000 Cash" },
+	Cash25000 = { ProductId = 0, Robux = 799, Cash = 25000, Desc = "$25,000 Cash" },
+}
+
+-- Ability animations (everyone sees them when a player uses an ability).
+--   KeyframeSequence: put one in ReplicatedStorage > AbilityAnimations named Catch, Punch, Shrink or Speed. It is used first.
+--   Animation  OPTIONAL real AnimationId ("rbxassetid://123") made for your rig type (R6 or R15). Plays instead of Motion.
+--   Motion     built-in body move used when Animation is blank: Lunge, Jab, Twirl, Dash
+--              (they move the body and head only; for arm swings use a real Animation)
+--   Duration   seconds the built-in Motion lasts
+Config.AbilityAnimations = {
+	Catch = { Animation = "", Motion = "Lunge", Duration = 0.55 },
+	Shrink = { Animation = "", Motion = "Twirl", Duration = 0.7 },
+	Punch = { Animation = "", Motion = "Jab", Duration = 0.35 },
+	Speed = { Animation = "", Motion = "Dash", Duration = 0.5 },
+}
+
+-- Button sounds (played on EVERY GuiButton in all your GUIs).
+-- These are Roblox's built-in client sounds. Swap Id for your own "rbxassetid://123" to change them.
+-- To override without editing this file: put a Sound named TVG_ButtonClick / TVG_ButtonHover in SoundService.
+-- To silence one button, set an attribute NoSound = true on it.
+Config.Sounds = {
+	Click = { Id = "rbxasset://sounds/button.wav", Volume = 0.6 },
+	Hover = { Id = "rbxasset://sounds/switch.wav", Volume = 0.25 },
+}
+
+-- ===== Admin =====
+-- Who can see the Open button and use commands. The server checks every command, so the button is only for convenience.
+Config.Admin = {
+	UserIds = {}, -- example: { 12345678, 87654321 }
+	GroupId = 0, -- optional: a group id. Members at MinRank or higher are admins
+	MinRank = 255,
+	GameOwnerIsAdmin = true, -- the person who owns the game
+	StudioIsAdmin = true, -- everyone is admin while testing in Studio (turn off before release if you like)
+	Hotkey = Enum.KeyCode.F2, -- toggles the command bar for admins
+}
+
+-- Shown in the Commands List (and by the "help" command). <player> = name, partial name, me, all or others.
+Config.AdminCommands = {
+	{ "help", "Show every command in the command bar" },
+	{ "cash <player> <amount>", "Add cash (use a negative number to remove)" },
+	{ "setcash <player> <amount>", "Set cash to an exact amount" },
+	{ "give <player> <Pet|Emote|Weapon> <name>", "Give an item, e.g. give me Weapon Sword" },
+	{ "giant <player>", "Make that player the Giant in the next round" },
+	{ "scale <player> <number>", "Change size, e.g. scale me 2" },
+	{ "speed <player> <number>", "Set walk speed" },
+	{ "heal <player>", "Restore full health" },
+	{ "kill <player>", "Kill the player" },
+	{ "tp <player> <player2>", "Teleport the first player to the second" },
+	{ "bring <player>", "Teleport the player to you" },
+	{ "goto <player>", "Teleport to the player" },
+	{ "kick <player> [reason]", "Kick the player" },
+	{ "announce <message>", "Show a message to everyone in this server (Server Message)" },
+	{ "gmessage <message>", "Global Message: show a message in ALL servers" },
+	{ "poll [seconds] <question> | <option> | <option>", "Server Poll: players in this server vote (2 to 5 options)" },
+	{ "gpoll [seconds] <question> | <option> | <option>", "Global Poll: players in ALL servers vote, results are added together" },
+	{ "giantall", "Giant All (Server): everyone in this server becomes giant size" },
+	{ "giantallglobal", "Giant All (Global): everyone in ALL servers becomes giant size" },
+	{ "tinyall", "Tiny All (Server): everyone in this server becomes tiny size" },
+	{ "tinyallglobal", "Tiny All (Global): everyone in ALL servers becomes tiny size" },
+	{ "normalall / normalallglobal", "Put everyone back to normal size (this server / all servers)" },
+}
+
+return Config
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">UIAnim</string><ProtectedString name="Source"><![CDATA[-- UIAnim (ModuleScript) | ReplicatedStorage
+-- Shared TweenService helpers. Every Tiny VS Giant client script uses this, so
+-- all of your GUIs (ForgeGUI-made or hand-made) get the same animations.
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local UIAnim = {}
+
+-- ===== button sounds =====
+local soundCache = {}
+
+local function getSound(kind)
+	local cached = soundCache[kind]
+	if cached and cached.Parent then
+		return cached
+	end
+	local override = SoundService:FindFirstChild("TVG_Button" .. kind)
+	if override and override:IsA("Sound") then
+		soundCache[kind] = override
+		return override
+	end
+	local ok, Config = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("TVG_Config"))
+	end)
+	local cfg = ok and Config.Sounds and Config.Sounds[kind]
+	if not cfg then
+		return nil
+	end
+	local s = Instance.new("Sound")
+	s.Name = "TVG_Button" .. kind
+	s.SoundId = cfg.Id
+	s.Volume = cfg.Volume or 0.5
+	s.Parent = SoundService
+	soundCache[kind] = s
+	return s
+end
+
+-- kind = "Click" or "Hover"
+function UIAnim.playSound(kind)
+	local s = getSound(kind)
+	if s then
+		SoundService:PlayLocalSound(s)
+	end
+end
+
+local originalSize = setmetatable({}, { __mode = "k" })
+local originalPos = setmetatable({}, { __mode = "k" })
+
+local function scaled(size, k)
+	return UDim2.new(size.X.Scale * k, math.floor(size.X.Offset * k), size.Y.Scale * k, math.floor(size.Y.Offset * k))
+end
+UIAnim.scaled = scaled
+
+function UIAnim.tween(obj, seconds, goal, style, direction)
+	local info = TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out)
+	local t = TweenService:Create(obj, info, goal)
+	t:Play()
+	return t
+end
+
+function UIAnim.rememberSize(obj)
+	if originalSize[obj] == nil then
+		originalSize[obj] = obj.Size
+	end
+	return originalSize[obj]
+end
+
+function UIAnim.rememberPos(obj)
+	if originalPos[obj] == nil then
+		originalPos[obj] = obj.Position
+	end
+	return originalPos[obj]
+end
+
+local function inGrid(obj)
+	local parent = obj.Parent
+	return parent ~= nil and parent:FindFirstChildOfClass("UIGridLayout") ~= nil
+end
+
+local function setShown(obj, shown)
+	if obj:IsA("ScreenGui") then
+		obj.Enabled = shown
+	elseif obj:IsA("GuiObject") then
+		obj.Visible = shown
+	end
+end
+
+-- Finds a ScreenGui in PlayerGui by name (waits for it), turns off ResetOnSpawn,
+-- then calls callback(gui). Also deletes duplicate copies that StarterGui may re-add.
+function UIAnim.onGui(playerGui, name, callback)
+	local found = nil
+	local function try(child)
+		if child.Name ~= name or not child:IsA("ScreenGui") then
+			return
+		end
+		if found == nil then
+			found = child
+			child.ResetOnSpawn = false
+			task.spawn(callback, child)
+		elseif child ~= found then
+			child:Destroy()
+		end
+	end
+	local existing = playerGui:FindFirstChild(name)
+	if existing then
+		try(existing)
+	end
+	playerGui.ChildAdded:Connect(try)
+	task.delay(45, function()
+		if found == nil then
+			warn("[TinyVsGiant] ScreenGui '" .. name .. "' was not found in StarterGui. Build it (see the structure list) and set ResetOnSpawn = false.")
+		end
+	end)
+end
+
+-- Makes objects visible even if you left them Visible = false in Studio (so you could see them while editing).
+-- names: list of object names to find inside gui. withAncestors: also show every parent up to the ScreenGui.
+function UIAnim.show(gui, names, withAncestors)
+	for _, name in ipairs(names) do
+		local obj = gui:FindFirstChild(name, true)
+		if obj and obj:IsA("GuiObject") then
+			obj.Visible = true
+			if withAncestors then
+				local p = obj.Parent
+				while p and p ~= gui do
+					if p:IsA("GuiObject") then
+						p.Visible = true
+					end
+					p = p.Parent
+				end
+			end
+		end
+	end
+end
+
+-- Window open / close (ScreenGui or Frame + the Main frame inside it)
+function UIAnim.open(gui, frame)
+	if gui then
+		setShown(gui, true)
+	end
+	if not frame then
+		return
+	end
+	local size = UIAnim.rememberSize(frame)
+	frame.Visible = true
+	local parent = frame.Parent
+	while parent and parent ~= gui and parent:IsA("GuiObject") do
+		parent.Visible = true
+		parent = parent.Parent
+	end
+	if frame:GetAttribute("TVG_Open") == true then
+		return
+	end
+	frame:SetAttribute("TVG_Open", true)
+	frame.Size = scaled(size, 0.6)
+	UIAnim.tween(frame, 0.35, { Size = size }, Enum.EasingStyle.Back)
+end
+
+function UIAnim.close(gui, frame, callback)
+	if not frame then
+		if gui then
+			setShown(gui, false)
+		end
+		if callback then
+			callback()
+		end
+		return
+	end
+	if frame:GetAttribute("TVG_Open") ~= true then
+		if gui then
+			setShown(gui, false)
+		end
+		return
+	end
+	local size = UIAnim.rememberSize(frame)
+	frame:SetAttribute("TVG_Open", false)
+	local t = UIAnim.tween(frame, 0.2, { Size = scaled(size, 0.6) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	t.Completed:Connect(function()
+		if frame:GetAttribute("TVG_Open") == false then
+			if gui then
+				setShown(gui, false)
+			end
+			frame.Size = size
+		end
+		if callback then
+			callback()
+		end
+	end)
+end
+
+function UIAnim.isOpen(frame)
+	return frame ~= nil and frame:GetAttribute("TVG_Open") == true
+end
+
+-- Pop a single object in / out
+function UIAnim.pop(obj, delaySeconds)
+	if not obj then
+		return
+	end
+	local size = UIAnim.rememberSize(obj)
+	if inGrid(obj) then
+		obj.Visible = true
+		return
+	end
+	task.delay(delaySeconds or 0, function()
+		obj.Size = scaled(size, 0.2)
+		obj.Visible = true
+		UIAnim.tween(obj, 0.3, { Size = size }, Enum.EasingStyle.Back)
+	end)
+end
+
+function UIAnim.hide(obj)
+	if not obj then
+		return
+	end
+	local size = UIAnim.rememberSize(obj)
+	if inGrid(obj) then
+		obj.Visible = false
+		return
+	end
+	local t = UIAnim.tween(obj, 0.15, { Size = scaled(size, 0.2) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	t.Completed:Connect(function()
+		obj.Visible = false
+		obj.Size = size
+	end)
+end
+
+function UIAnim.pulse(obj, k, seconds)
+	if not obj or inGrid(obj) then
+		return
+	end
+	local size = UIAnim.rememberSize(obj)
+	local half = (seconds or 0.25) / 2
+	local t = UIAnim.tween(obj, half, { Size = scaled(size, k or 1.1) }, Enum.EasingStyle.Quad)
+	t.Completed:Connect(function()
+		UIAnim.tween(obj, half, { Size = size }, Enum.EasingStyle.Back)
+	end)
+end
+
+function UIAnim.shake(obj)
+	if not obj then
+		return
+	end
+	local pos = UIAnim.rememberPos(obj)
+	task.spawn(function()
+		for i = 1, 6 do
+			local dx = (i % 2 == 0) and 7 or -7
+			UIAnim.tween(obj, 0.04, { Position = pos + UDim2.fromOffset(dx, 0) })
+			task.wait(0.04)
+		end
+		UIAnim.tween(obj, 0.06, { Position = pos })
+	end)
+end
+
+function UIAnim.slideIn(obj, fromOffsetY)
+	if not obj then
+		return
+	end
+	local pos = UIAnim.rememberPos(obj)
+	obj.Position = pos + UDim2.fromOffset(0, fromOffsetY or -40)
+	UIAnim.tween(obj, 0.4, { Position = pos }, Enum.EasingStyle.Back)
+end
+
+-- Gentle endless wiggle for buttons that should catch the eye (Robux shop, etc.)
+function UIAnim.idleBob(obj, degrees)
+	if not obj or obj:GetAttribute("TVG_Bob") then
+		return
+	end
+	obj:SetAttribute("TVG_Bob", true)
+	local d = degrees or 6
+	obj.Rotation = -d
+	local info = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	TweenService:Create(obj, info, { Rotation = d }):Play()
+end
+
+function UIAnim.countUp(label, from, to, prefix)
+	if not label then
+		return
+	end
+	prefix = prefix or ""
+	task.spawn(function()
+		local steps = 12
+		for i = 1, steps do
+			local v = math.floor(from + (to - from) * (i / steps))
+			label.Text = prefix .. UIAnim.number(v)
+			task.wait(0.03)
+		end
+		label.Text = prefix .. UIAnim.number(to)
+	end)
+end
+
+-- Hover / press animations for every button under root (also future ones)
+function UIAnim.bindButton(button)
+	if button:GetAttribute("TVG_Bound") then
+		return
+	end
+	button:SetAttribute("TVG_Bound", true)
+	local size = UIAnim.rememberSize(button)
+	local locked = inGrid(button)
+	local hovering = false
+	button.Activated:Connect(function()
+		if not button:GetAttribute("NoSound") then
+			UIAnim.playSound("Click")
+		end
+	end)
+	button.MouseEnter:Connect(function()
+		hovering = true
+		if not button:GetAttribute("NoSound") then
+			UIAnim.playSound("Hover")
+		end
+		if not locked then
+			UIAnim.tween(button, 0.12, { Size = scaled(size, 1.06) })
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		hovering = false
+		if not locked then
+			UIAnim.tween(button, 0.12, { Size = size })
+		end
+	end)
+	button.MouseButton1Down:Connect(function()
+		if not locked then
+			UIAnim.tween(button, 0.07, { Size = scaled(size, 0.94) })
+		end
+	end)
+	button.MouseButton1Up:Connect(function()
+		if not locked then
+			UIAnim.tween(button, 0.15, { Size = scaled(size, hovering and 1.06 or 1) }, Enum.EasingStyle.Back)
+		end
+	end)
+end
+
+function UIAnim.bindAll(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("GuiButton") then
+			UIAnim.bindButton(d)
+		end
+	end
+	root.DescendantAdded:Connect(function(d)
+		if d:IsA("GuiButton") then
+			UIAnim.bindButton(d)
+		end
+	end)
+end
+
+-- Formatting
+function UIAnim.number(n)
+	local s = tostring(math.floor(n))
+	local formatted = s
+	while true do
+		local replaced, count = string.gsub(formatted, "^(-?%d+)(%d%d%d)", "%1,%2")
+		formatted = replaced
+		if count == 0 then
+			break
+		end
+	end
+	return formatted
+end
+
+function UIAnim.clock(seconds)
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+return UIAnim
+]]></ProtectedString></Properties></Item><Item class="BillboardGui" referent="RBXG100001"><Properties><string name="Name">EmoteTemplate</string><UDim2 name="Size"><XS>0</XS><XO>90</XO><YS>0</YS><YO>90</YO></UDim2><bool name="AlwaysOnTop">true</bool><Vector3 name="StudsOffset"><X>0</X><Y>2.5</Y><Z>0</Z></Vector3><float name="LightInfluence">0.0</float></Properties><Item class="TextLabel" referent="RBXG100000"><Properties><string name="Name">Emoji</string><UDim2 name="Size"><XS>1</XS><XO>0</XO><YS>1</YS><YO>0</YO></UDim2><float name="BackgroundTransparency">1.0</float><string name="Text">🤪</string><bool name="TextScaled">true</bool><int name="BorderSizePixel">0</int><Color3 name="TextColor3"><R>1.0</R><G>1.0</G><B>1.0</B></Color3><Font name="FontFace"><Family><url>rbxasset://fonts/families/GothamSSm.json</url></Family><Weight>700</Weight><Style>Normal</Style></Font></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX37"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX36"><Properties><string name="Name">TVG_Systems</string></Properties><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- DataService (ModuleScript) | ServerScriptService > TVG_Systems
+-- Cash, owned pets / emotes / weapons, equipped pet, saving, and the leaderstats Cash value.
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local DataService = {}
+
+local changedEvent = Instance.new("BindableEvent")
+DataService.Changed = changedEvent.Event
+
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore("TVG_PlayerData_v1")
+	end)
+	if ok then
+		store = result
+	end
+end
+
+local sessions = {}
+local failedLoad = {}
+
+local KIND_FIELD = { Pet = "Pets", Emote = "Emotes", Weapon = "Weapons" }
+
+local function defaultData()
+	return { Cash = 0, Pets = {}, EquippedPet = "", Emotes = {}, Weapons = {}, Receipts = {} }
+end
+
+local function reconcile(data)
+	local defaults = defaultData()
+	for key, value in pairs(defaults) do
+		if data[key] == nil then
+			data[key] = value
+		end
+	end
+	return data
+end
+
+local function copyDict(t)
+	local out = {}
+	for k, v in pairs(t) do
+		out[k] = v
+	end
+	return out
+end
+
+function DataService.Sync(player)
+	local d = sessions[player]
+	if not d then
+		return
+	end
+	Remotes.ShopSync:FireClient(player, {
+		Cash = d.Cash,
+		Pets = copyDict(d.Pets),
+		EquippedPet = d.EquippedPet,
+		Emotes = copyDict(d.Emotes),
+		Weapons = copyDict(d.Weapons),
+	})
+end
+
+local function loadData(player)
+	local data = nil
+	if store then
+		local ok, result = false, nil
+		for _ = 1, 3 do
+			ok, result = pcall(function()
+				return store:GetAsync("u_" .. player.UserId)
+			end)
+			if ok then
+				break
+			end
+			task.wait(1.5)
+		end
+		if ok then
+			data = result
+		else
+			failedLoad[player] = true
+			warn("[TinyVsGiant] Could not load data for " .. player.Name .. " (enable Studio Access to API Services to test saving). Progress will not be saved this session.")
+		end
+	end
+	if type(data) ~= "table" then
+		data = {}
+	end
+	data = reconcile(data)
+	sessions[player] = data
+
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local cash = Instance.new("IntValue")
+	cash.Name = "Cash"
+	cash.Value = data.Cash
+	cash.Parent = leaderstats
+	leaderstats.Parent = player
+
+	DataService.Sync(player)
+	changedEvent:Fire(player)
+end
+
+function DataService.Get(player)
+	local t0 = os.clock()
+	while player.Parent and not sessions[player] and os.clock() - t0 < 30 do
+		task.wait(0.1)
+	end
+	return sessions[player]
+end
+
+function DataService.AddCash(player, amount)
+	local d = DataService.Get(player)
+	if not d then
+		return
+	end
+	d.Cash = math.max(0, math.floor(d.Cash + amount))
+	local ls = player:FindFirstChild("leaderstats")
+	local v = ls and ls:FindFirstChild("Cash")
+	if v then
+		v.Value = d.Cash
+	end
+	DataService.Sync(player)
+end
+
+function DataService.SpendCash(player, amount)
+	local d = sessions[player]
+	if d and amount >= 0 and d.Cash >= amount then
+		DataService.AddCash(player, -amount)
+		return true
+	end
+	return false
+end
+
+function DataService.Has(player, kind, name)
+	local d = sessions[player]
+	local field = KIND_FIELD[kind]
+	return d ~= nil and field ~= nil and d[field][name] == true
+end
+
+function DataService.EquipPet(player, name)
+	local d = sessions[player]
+	if not d then
+		return
+	end
+	if name == "" or d.Pets[name] == true then
+		d.EquippedPet = name
+		DataService.Sync(player)
+		changedEvent:Fire(player)
+	end
+end
+
+function DataService.Give(player, kind, name)
+	local d = sessions[player]
+	local field = KIND_FIELD[kind]
+	if not d or not field then
+		return
+	end
+	d[field][name] = true
+	if kind == "Pet" then
+		d.EquippedPet = name
+	end
+	DataService.Sync(player)
+	changedEvent:Fire(player)
+end
+
+function DataService.GetEquippedPet(player)
+	local d = sessions[player]
+	return d and d.EquippedPet or ""
+end
+
+-- Sum of the equipped pet's bonus for one stat (see Config.Pets)
+function DataService.GetBonus(player, stat)
+	local d = sessions[player]
+	if not d or d.EquippedPet == "" then
+		return 0
+	end
+	local pet = Config.Pets[d.EquippedPet]
+	if pet and pet.Stat == stat then
+		return pet.Amount
+	end
+	return 0
+end
+
+function DataService.Save(player)
+	local d = sessions[player]
+	if not d or not store or failedLoad[player] then
+		return true
+	end
+	local ok, err = pcall(function()
+		store:UpdateAsync("u_" .. player.UserId, function()
+			return d
+		end)
+	end)
+	if not ok then
+		warn("[TinyVsGiant] Save failed for " .. player.Name .. ": " .. tostring(err))
+	end
+	return ok
+end
+
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(loadData, player)
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(loadData, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	DataService.Save(player)
+	sessions[player] = nil
+	failedLoad[player] = nil
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(120)
+		for _, player in ipairs(Players:GetPlayers()) do
+			DataService.Save(player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		DataService.Save(player)
+	end
+end)
+
+return DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">CharUtil</string><ProtectedString name="Source"><![CDATA[-- CharUtil (ModuleScript) | ServerScriptService > TVG_Systems
+-- Small character helpers shared by the server systems.
+-- setScale works for BOTH R15 (body scale values) and R6 (parts / joints / accessories are resized by hand).
+local CharUtil = {}
+
+local SCALE_NAMES = { "BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale" }
+
+function CharUtil.getHumanoid(char)
+	if not char then
+		return nil
+	end
+	return char:FindFirstChildOfClass("Humanoid")
+end
+
+function CharUtil.root(char)
+	if not char then
+		return nil
+	end
+	return char:FindFirstChild("HumanoidRootPart")
+end
+
+function CharUtil.isAlive(char)
+	local hum = CharUtil.getHumanoid(char)
+	return hum ~= nil and hum.Health > 0 and CharUtil.root(char) ~= nil
+end
+
+function CharUtil.waitForScale(hum, timeout)
+	local t0 = os.clock()
+	while hum.Parent and not hum:FindFirstChild("BodyHeightScale") and os.clock() - t0 < (timeout or 8) do
+		task.wait(0.1)
+	end
+	return hum:FindFirstChild("BodyHeightScale") ~= nil
+end
+
+local function scaleCFrame(cf, ratio)
+	local p = cf.Position
+	return (cf - p) + p * ratio
+end
+
+-- R6: multiply everything physical by (target / current)
+local function setScaleR6(char, scale)
+	local current = char:GetAttribute("TVG_Scale") or 1
+	if math.abs(current - scale) < 1e-4 then
+		return true
+	end
+	local ratio = scale / current
+	local root = CharUtil.root(char)
+	local wasAnchored = root and root.Anchored or false
+	if root then
+		root.Anchored = true
+	end
+
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Size = d.Size * ratio
+		elseif d:IsA("JointInstance") then
+			d.C0 = scaleCFrame(d.C0, ratio)
+			d.C1 = scaleCFrame(d.C1, ratio)
+		elseif d:IsA("Attachment") then
+			d.Position = d.Position * ratio
+		elseif d:IsA("SpecialMesh") then
+			d.Offset = d.Offset * ratio
+			if d.MeshType == Enum.MeshType.FileMesh then
+				d.Scale = d.Scale * ratio
+			end
+		end
+	end
+	char:SetAttribute("TVG_Scale", scale)
+
+	if root then
+		task.defer(function()
+			if root.Parent then
+				root.Anchored = wasAnchored
+			end
+		end)
+	end
+	return true
+end
+
+-- Returns true when the scale was applied.
+function CharUtil.setScale(char, scale)
+	local hum = CharUtil.getHumanoid(char)
+	if not hum then
+		return false
+	end
+	if hum.RigType == Enum.HumanoidRigType.R6 then
+		return setScaleR6(char, scale)
+	end
+	if not CharUtil.waitForScale(hum) then
+		return false
+	end
+	for _, name in ipairs(SCALE_NAMES) do
+		local v = hum:FindFirstChild(name)
+		if v then
+			v.Value = scale
+		end
+	end
+	return true
+end
+
+function CharUtil.getScale(char)
+	if not char then
+		return 1
+	end
+	local hum = CharUtil.getHumanoid(char)
+	if hum and hum.RigType == Enum.HumanoidRigType.R6 then
+		return char:GetAttribute("TVG_Scale") or 1
+	end
+	local v = hum and hum:FindFirstChild("BodyHeightScale")
+	return v and v.Value or 1
+end
+
+return CharUtil
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX31"><Properties><string name="Name">RoundManager</string><ProtectedString name="Source"><![CDATA[-- RoundManager (Script) | ServerScriptService > TVG_Systems
+-- Waiting -> Intermission (30s) -> Map vote -> Roulette (picks the Giant) -> Hiding -> Round -> Result -> back to lobby
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+local MapsFolder = ReplicatedStorage:WaitForChild("Maps")
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local CharUtil = require(script.Parent:WaitForChild("CharUtil"))
+
+Players.CharacterAutoLoads = false
+
+local rng = Random.new()
+local inRound = {}
+local lastNoMapWarn = 0
+
+local function now()
+	return Workspace:GetServerTimeNow()
+end
+
+local function setPhase(name, duration)
+	ReplicatedStorage:SetAttribute("PhaseEnd", duration and (now() + duration) or 0)
+	ReplicatedStorage:SetAttribute("Phase", name)
+end
+
+local function notifyAll(text, kind)
+	Remotes.Notify:FireAllClients(text, kind or "info")
+end
+
+local function loadChar(player)
+	if player.Parent == Players then
+		local ok, err = pcall(function()
+			player:LoadCharacter()
+		end)
+		if not ok then
+			warn("[TinyVsGiant] LoadCharacter failed: " .. tostring(err))
+		end
+	end
+end
+
+local function shuffle(list)
+	for i = #list, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
+
+-- ===== players =====
+local function onCharacter(player, char)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if not hum then
+		return
+	end
+	hum.Died:Connect(function()
+		if not inRound[player] then
+			task.delay(Players.RespawnTime, function()
+				if player.Parent == Players and not inRound[player] and not CharUtil.isAlive(player.Character) then
+					loadChar(player)
+				end
+			end)
+		end
+	end)
+end
+
+local function onPlayerAdded(player)
+	player:SetAttribute("Role", "Lobby")
+	player.CharacterAdded:Connect(function(char)
+		onCharacter(player, char)
+	end)
+	task.wait(1)
+	if not player.Character then
+		loadChar(player)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	inRound[player] = nil
+end)
+
+-- ===== phases =====
+local function countdown(phase, seconds, abortIfBelowMin)
+	setPhase(phase, seconds)
+	local endAt = now() + seconds
+	while now() < endAt do
+		if abortIfBelowMin and #Players:GetPlayers() < Config.MinPlayers then
+			return false
+		end
+		task.wait(0.25)
+	end
+	return true
+end
+
+local function listMaps()
+	local maps = {}
+	for _, m in ipairs(MapsFolder:GetChildren()) do
+		if m:IsA("Model") or m:IsA("Folder") then
+			table.insert(maps, m)
+		end
+	end
+	return maps
+end
+
+local function runVote(maps)
+	shuffle(maps)
+	local options = {}
+	local counts = {}
+	for i = 1, math.min(Config.MapChoices, #maps) do
+		local m = maps[i]
+		table.insert(options, { Name = m.Name, Thumb = m:GetAttribute("Thumbnail") or "" })
+		counts[m.Name] = 0
+	end
+
+	local votes = {}
+	local conn = Remotes.CastVote.OnServerEvent:Connect(function(player, mapName)
+		if type(mapName) ~= "string" or counts[mapName] == nil then
+			return
+		end
+		if ReplicatedStorage:GetAttribute("Phase") ~= "Voting" then
+			return
+		end
+		votes[player] = mapName
+		local live = {}
+		for name in pairs(counts) do
+			live[name] = 0
+		end
+		for p, name in pairs(votes) do
+			if p.Parent == Players then
+				live[name] = live[name] + 1
+			end
+		end
+		Remotes.VoteUpdate:FireAllClients(live)
+	end)
+
+	setPhase("Voting", Config.VoteTime)
+	Remotes.VoteOptions:FireAllClients(options)
+	local endAt = now() + Config.VoteTime
+	while now() < endAt do
+		local total, voted = 0, 0
+		for _, p in ipairs(Players:GetPlayers()) do
+			total = total + 1
+			if votes[p] then
+				voted = voted + 1
+			end
+		end
+		if total > 0 and voted == total then
+			break
+		end
+		task.wait(0.25)
+	end
+	conn:Disconnect()
+
+	local tally = {}
+	for name in pairs(counts) do
+		tally[name] = 0
+	end
+	for p, name in pairs(votes) do
+		if p.Parent == Players then
+			tally[name] = tally[name] + 1
+		end
+	end
+	local best, top = {}, -1
+	for name, c in pairs(tally) do
+		if c > top then
+			top = c
+			best = { name }
+		elseif c == top then
+			table.insert(best, name)
+		end
+	end
+	local chosen = best[rng:NextInteger(1, #best)]
+	notifyAll("Map: " .. chosen, "good")
+	return chosen
+end
+
+local function runRoulette()
+	local cands = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if CharUtil.isAlive(p.Character) then
+			table.insert(cands, p)
+		end
+	end
+	if #cands < Config.MinPlayers then
+		return nil, nil
+	end
+	local giant = cands[rng:NextInteger(1, #cands)]
+	local forcedId = ReplicatedStorage:GetAttribute("ForceGiantUserId")
+	if forcedId then
+		ReplicatedStorage:SetAttribute("ForceGiantUserId", nil)
+		for _, p in ipairs(cands) do
+			if p.UserId == forcedId then
+				giant = p
+			end
+		end
+	end
+	local list = {}
+	for _, p in ipairs(cands) do
+		table.insert(list, { UserId = p.UserId, Name = p.Name, DisplayName = p.DisplayName })
+	end
+	local spinTime = math.max(3, Config.RouletteTime - 3)
+	setPhase("Roulette", Config.RouletteTime)
+	Remotes.Roulette:FireAllClients(list, giant.UserId, spinTime)
+	task.wait(Config.RouletteTime)
+	return giant, cands
+end
+
+local function findSpawns(map)
+	local giantSpawn = nil
+	local tinySpawns = {}
+	for _, d in ipairs(map:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Name == "GiantSpawn" then
+				giantSpawn = d
+			elseif d.Name == "TinySpawn" then
+				table.insert(tinySpawns, d)
+			end
+		end
+	end
+	return giantSpawn, tinySpawns
+end
+
+local function placeCharacter(char, spawnPart, map, scale)
+	local pos
+	if spawnPart then
+		local lift = 4 + math.max(scale - 1, 0) * 3
+		pos = spawnPart.Position + Vector3.new(rng:NextNumber(-4, 4), spawnPart.Size.Y / 2 + lift, rng:NextNumber(-4, 4))
+	else
+		pos = map:GetPivot().Position + Vector3.new(rng:NextNumber(-20, 20), 30, rng:NextNumber(-20, 20))
+	end
+	char:PivotTo(CFrame.new(pos))
+end
+
+local function checkState(giant, tinyList)
+	if giant.Parent ~= Players or not CharUtil.isAlive(giant.Character) then
+		return "Tinies"
+	end
+	local hum = CharUtil.getHumanoid(giant.Character)
+	ReplicatedStorage:SetAttribute("GiantHealth", math.max(0, math.floor(hum.Health)))
+	ReplicatedStorage:SetAttribute("GiantMaxHealth", hum.MaxHealth)
+
+	local alive = 0
+	for _, p in ipairs(tinyList) do
+		if p.Parent == Players and p:GetAttribute("Role") == "Tiny" then
+			if CharUtil.isAlive(p.Character) then
+				alive = alive + 1
+			else
+				p:SetAttribute("Role", "Caught")
+			end
+		end
+	end
+	ReplicatedStorage:SetAttribute("TinyAlive", alive)
+	if alive == 0 then
+		return "Giant"
+	end
+	return nil
+end
+
+local function cleanup()
+	for _, p in ipairs(Players:GetPlayers()) do
+		inRound[p] = nil
+		p:SetAttribute("Role", "Lobby")
+	end
+	ReplicatedStorage:SetAttribute("TinyAlive", 0)
+	ReplicatedStorage:SetAttribute("GiantName", "")
+	ReplicatedStorage:SetAttribute("GiantHealth", 0)
+	local map = Workspace:FindFirstChild("CurrentMap")
+	if map then
+		map:Destroy()
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		task.spawn(loadChar, p)
+	end
+end
+
+local function playRound(giant, cands, mapName)
+	local players = {}
+	for _, p in ipairs(cands) do
+		if p.Parent == Players and CharUtil.isAlive(p.Character) then
+			table.insert(players, p)
+		end
+	end
+	if #players < Config.MinPlayers or giant.Parent ~= Players or not CharUtil.isAlive(giant.Character) then
+		return
+	end
+	local template = MapsFolder:FindFirstChild(mapName)
+	if not template then
+		return
+	end
+
+	local map = template:Clone()
+	map.Name = "CurrentMap"
+	map.Parent = Workspace
+	local giantSpawn, tinySpawns = findSpawns(map)
+	if not giantSpawn or #tinySpawns == 0 then
+		warn("[TinyVsGiant] Map '" .. mapName .. "' is missing a Part named GiantSpawn and/or Parts named TinySpawn. Using a fallback position.")
+	end
+
+	for _, p in ipairs(players) do
+		inRound[p] = true
+	end
+
+	local tinyList = {}
+	local i = 0
+	for _, p in ipairs(players) do
+		local char = p.Character
+		local hum = CharUtil.getHumanoid(char)
+		if p == giant then
+			p:SetAttribute("Role", "Giant")
+			CharUtil.setScale(char, Config.GiantScale)
+			hum.MaxHealth = Config.GiantMaxHealth
+			hum.Health = Config.GiantMaxHealth
+			hum.WalkSpeed = 0
+			hum.JumpHeight = 0
+			hum.JumpPower = 0
+			placeCharacter(char, giantSpawn, map, Config.GiantScale)
+		else
+			i = i + 1
+			table.insert(tinyList, p)
+			p:SetAttribute("Role", "Tiny")
+			CharUtil.setScale(char, Config.TinyScale)
+			hum.WalkSpeed = Config.TinyWalkSpeed
+			local spawnPart = nil
+			if #tinySpawns > 0 then
+				spawnPart = tinySpawns[((i - 1) % #tinySpawns) + 1]
+			end
+			placeCharacter(char, spawnPart, map, Config.TinyScale)
+		end
+	end
+
+	ReplicatedStorage:SetAttribute("GiantName", giant.DisplayName)
+	ReplicatedStorage:SetAttribute("MapName", mapName)
+	ReplicatedStorage:SetAttribute("TinyAlive", #tinyList)
+	notifyAll(giant.DisplayName .. " is the GIANT! Tinies, hide!", "bad")
+
+	local outcome = nil
+
+	-- Hiding: giant is frozen, tinies run
+	setPhase("Hiding", Config.HideTime)
+	local hideEnd = now() + Config.HideTime
+	while now() < hideEnd and not outcome do
+		task.wait(0.25)
+		outcome = checkState(giant, tinyList)
+	end
+
+	-- Release the giant
+	local gHum = CharUtil.getHumanoid(giant.Character)
+	if gHum then
+		gHum.WalkSpeed = Config.GiantWalkSpeed
+		gHum.JumpHeight = 7.2
+		gHum.JumpPower = 50
+	end
+
+	-- Round
+	if not outcome then
+		setPhase("Round", Config.RoundTime)
+		local roundEnd = now() + Config.RoundTime
+		while now() < roundEnd and not outcome do
+			task.wait(0.25)
+			outcome = checkState(giant, tinyList)
+		end
+		if not outcome then
+			outcome = "Tinies"
+		end
+	end
+
+	-- Result + rewards
+	setPhase("Result", Config.ResultTime)
+	ReplicatedStorage:SetAttribute("LastWinner", outcome)
+	if outcome == "Giant" then
+		if giant.Parent == Players then
+			DataService.AddCash(giant, Config.Rewards.GiantWin)
+			Remotes.RoundResult:FireClient(giant, "YOU WIN!", "You caught every Tiny!  +$" .. Config.Rewards.GiantWin)
+		end
+		for _, p in ipairs(tinyList) do
+			if p.Parent == Players then
+				Remotes.RoundResult:FireClient(p, "GIANT WINS", "The Giant caught everyone.")
+			end
+		end
+	else
+		for _, p in ipairs(tinyList) do
+			if p.Parent == Players then
+				local survived = p:GetAttribute("Role") == "Tiny"
+				if survived or not Config.Rewards.TinyRewardSurvivorsOnly then
+					DataService.AddCash(p, Config.Rewards.TinyWin)
+					Remotes.RoundResult:FireClient(p, "TINIES WIN!", "You beat the Giant!  +$" .. Config.Rewards.TinyWin)
+				else
+					Remotes.RoundResult:FireClient(p, "TINIES WIN!", "Only survivors got paid this time.")
+				end
+			end
+		end
+		if giant.Parent == Players then
+			Remotes.RoundResult:FireClient(giant, "YOU LOST", "The Tinies beat you.")
+		end
+	end
+	task.wait(Config.ResultTime)
+end
+
+local function runCycle()
+	setPhase("Waiting")
+	while #Players:GetPlayers() < Config.MinPlayers do
+		task.wait(1)
+	end
+
+	local maps = listMaps()
+	if #maps == 0 then
+		setPhase("NoMaps")
+		if os.clock() - lastNoMapWarn > 30 then
+			lastNoMapWarn = os.clock()
+			warn("[TinyVsGiant] No maps found. Put your map Models inside ReplicatedStorage > Maps.")
+		end
+		task.wait(5)
+		return
+	end
+
+	if not countdown("Intermission", Config.IntermissionTime, true) then
+		return
+	end
+	local mapName = runVote(maps)
+	local giant, cands = runRoulette()
+	if not giant then
+		return
+	end
+	playRound(giant, cands, mapName)
+	cleanup()
+	task.wait(2)
+end
+
+ReplicatedStorage:SetAttribute("TinyAlive", 0)
+ReplicatedStorage:SetAttribute("GiantName", "")
+setPhase("Waiting")
+
+while true do
+	local ok, err = pcall(runCycle)
+	if not ok then
+		warn("[TinyVsGiant] Round error: " .. tostring(err))
+		cleanup()
+		task.wait(3)
+	end
+end
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX32"><Properties><string name="Name">AbilityService</string><ProtectedString name="Source"><![CDATA[-- AbilityService (Script) | ServerScriptService > TVG_Systems
+-- Giant: Catch (5s cooldown) + Tiny (shrink for 30s, +10s with Cat pet)
+-- Tiny:  Punch (5s cooldown) + Speed (10s boost, shorter cooldown)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local CharUtil = require(script.Parent:WaitForChild("CharUtil"))
+
+local KEYS = { "Catch", "Shrink", "Punch", "Speed" }
+local tokens = {}
+
+local function now()
+	return Workspace:GetServerTimeNow()
+end
+
+local function phase()
+	return ReplicatedStorage:GetAttribute("Phase")
+end
+
+local function roleOf(player)
+	return player:GetAttribute("Role")
+end
+
+local function isReady(player, key)
+	return now() >= (player:GetAttribute(key .. "ReadyAt") or 0)
+end
+
+local function isActive(player, key)
+	return (player:GetAttribute(key .. "Until") or 0) > now()
+end
+
+local function startCooldown(player, key, seconds)
+	player:SetAttribute(key .. "CD", seconds)
+	player:SetAttribute(key .. "ReadyAt", now() + seconds)
+end
+
+local function resetPlayer(player)
+	if not tokens[player] then
+		tokens[player] = { Shrink = 0, Speed = 0 }
+	end
+	tokens[player].Shrink = tokens[player].Shrink + 1
+	tokens[player].Speed = tokens[player].Speed + 1
+	for _, key in ipairs(KEYS) do
+		player:SetAttribute(key .. "ReadyAt", 0)
+		player:SetAttribute(key .. "CD", 0)
+		player:SetAttribute(key .. "Until", 0)
+	end
+end
+
+local function getGiant()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if roleOf(p) == "Giant" then
+			return p
+		end
+	end
+	return nil
+end
+
+local function charsWithRole(role)
+	local chars, owners = {}, {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if roleOf(p) == role and CharUtil.isAlive(p.Character) then
+			table.insert(chars, p.Character)
+			owners[p.Character] = p
+		end
+	end
+	return chars, owners
+end
+
+-- ===== Giant: Catch =====
+local function doCatch(giant)
+	if roleOf(giant) ~= "Giant" or phase() ~= "Round" then
+		return
+	end
+	if isActive(giant, "Shrink") or not isReady(giant, "Catch") then
+		return
+	end
+	local root = CharUtil.root(giant.Character)
+	if not root or not CharUtil.isAlive(giant.Character) then
+		return
+	end
+	local cd = math.max(0.5, Config.Catch.Cooldown + DataService.GetBonus(giant, "CatchCooldown"))
+	startCooldown(giant, "Catch", cd)
+	Remotes.AbilityPlay:FireAllClients(giant, "Catch")
+
+	local chars, owners = charsWithRole("Tiny")
+	if #chars == 0 then
+		return
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = chars
+	local parts = Workspace:GetPartBoundsInRadius(root.Position, Config.Catch.Range, params)
+
+	local best, bestDist = nil, nil
+	for _, part in ipairs(parts) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		local owner = model and owners[model]
+		if owner then
+			local d = (part.Position - root.Position).Magnitude
+			if not bestDist or d < bestDist then
+				best, bestDist = owner, d
+			end
+		end
+	end
+
+	if best then
+		best:SetAttribute("Role", "Caught")
+		local hum = CharUtil.getHumanoid(best.Character)
+		if hum then
+			hum.Health = 0
+		end
+		Remotes.AbilityFx:FireClient(giant, "CatchHit", best.DisplayName)
+		Remotes.Notify:FireClient(giant, "You caught " .. best.DisplayName .. "!", "good")
+		Remotes.Notify:FireClient(best, "The Giant caught you!", "bad")
+	else
+		Remotes.AbilityFx:FireClient(giant, "CatchMiss")
+	end
+end
+
+-- ===== Giant: Tiny (shrink) =====
+local function endShrink(player, token)
+	if not tokens[player] or tokens[player].Shrink ~= token then
+		return
+	end
+	if (player:GetAttribute("ShrinkUntil") or 0) == 0 then
+		return
+	end
+	player:SetAttribute("ShrinkUntil", 0)
+	local char = player.Character
+	if char and CharUtil.isAlive(char) and roleOf(player) == "Giant" then
+		CharUtil.setScale(char, Config.GiantScale)
+		char:PivotTo(char:GetPivot() + Vector3.new(0, Config.GiantScale * 2, 0))
+		local hum = CharUtil.getHumanoid(char)
+		if hum then
+			hum.WalkSpeed = Config.GiantWalkSpeed
+		end
+		startCooldown(player, "Shrink", Config.GiantTiny.Cooldown)
+		Remotes.AbilityFx:FireClient(player, "ShrinkEnd")
+	end
+end
+
+local function doShrink(giant)
+	if roleOf(giant) ~= "Giant" or phase() ~= "Round" then
+		return
+	end
+	if isActive(giant, "Shrink") then
+		endShrink(giant, tokens[giant].Shrink)
+		return
+	end
+	if not isReady(giant, "Shrink") then
+		return
+	end
+	local char = giant.Character
+	if not CharUtil.isAlive(char) then
+		return
+	end
+	local duration = Config.GiantTiny.Duration + DataService.GetBonus(giant, "GiantTinyDuration")
+	tokens[giant].Shrink = tokens[giant].Shrink + 1
+	local token = tokens[giant].Shrink
+	giant:SetAttribute("ShrinkUntil", now() + duration)
+	giant:SetAttribute("ShrinkCD", Config.GiantTiny.Cooldown)
+	CharUtil.setScale(char, Config.GiantShrunkScale)
+	local hum = CharUtil.getHumanoid(char)
+	if hum then
+		hum.WalkSpeed = Config.TinyWalkSpeed
+	end
+	Remotes.AbilityFx:FireClient(giant, "ShrinkStart", duration)
+	Remotes.AbilityPlay:FireAllClients(giant, "Shrink")
+	task.delay(duration, function()
+		endShrink(giant, token)
+	end)
+end
+
+-- ===== Tiny: Punch =====
+local function doPunch(tiny)
+	if roleOf(tiny) ~= "Tiny" or phase() ~= "Round" then
+		return
+	end
+	if not isReady(tiny, "Punch") then
+		return
+	end
+	local root = CharUtil.root(tiny.Character)
+	if not root or not CharUtil.isAlive(tiny.Character) then
+		return
+	end
+	local cd = math.max(0.5, Config.Punch.Cooldown + DataService.GetBonus(tiny, "PunchCooldown"))
+	startCooldown(tiny, "Punch", cd)
+	Remotes.AbilityPlay:FireAllClients(tiny, "Punch")
+
+	local giant = getGiant()
+	local gChar = giant and giant.Character
+	if not gChar or not CharUtil.isAlive(gChar) then
+		Remotes.AbilityFx:FireClient(tiny, "PunchMiss")
+		return
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { gChar }
+	local parts = Workspace:GetPartBoundsInRadius(root.Position, Config.Punch.Range, params)
+	if #parts > 0 then
+		local hum = CharUtil.getHumanoid(gChar)
+		hum:TakeDamage(Config.Punch.Damage)
+		Remotes.AbilityFx:FireClient(tiny, "PunchHit")
+		Remotes.AbilityFx:FireClient(giant, "Hurt")
+	else
+		Remotes.AbilityFx:FireClient(tiny, "PunchMiss")
+	end
+end
+
+-- ===== Tiny: Speed =====
+local function doSpeed(player)
+	if roleOf(player) ~= "Tiny" then
+		return
+	end
+	local ph = phase()
+	if ph ~= "Hiding" and ph ~= "Round" then
+		return
+	end
+	if isActive(player, "Speed") or not isReady(player, "Speed") then
+		return
+	end
+	local hum = CharUtil.getHumanoid(player.Character)
+	if not hum or hum.Health <= 0 then
+		return
+	end
+	local duration = Config.TinySpeed.Duration + DataService.GetBonus(player, "SpeedDuration")
+	tokens[player].Speed = tokens[player].Speed + 1
+	local token = tokens[player].Speed
+	player:SetAttribute("SpeedUntil", now() + duration)
+	player:SetAttribute("SpeedCD", Config.TinySpeed.Cooldown)
+	hum.WalkSpeed = Config.TinySpeed.Speed
+	Remotes.AbilityFx:FireClient(player, "SpeedStart", duration)
+	Remotes.AbilityPlay:FireAllClients(player, "Speed")
+	task.delay(duration, function()
+		if not tokens[player] or tokens[player].Speed ~= token then
+			return
+		end
+		player:SetAttribute("SpeedUntil", 0)
+		local h = CharUtil.getHumanoid(player.Character)
+		if h and roleOf(player) == "Tiny" then
+			h.WalkSpeed = Config.TinyWalkSpeed
+		end
+		startCooldown(player, "Speed", Config.TinySpeed.Cooldown)
+	end)
+end
+
+local HANDLERS = { Catch = doCatch, Shrink = doShrink, Punch = doPunch, Speed = doSpeed }
+
+Remotes.Ability.OnServerEvent:Connect(function(player, name)
+	if type(name) ~= "string" then
+		return
+	end
+	local handler = HANDLERS[name]
+	if handler and tokens[player] then
+		handler(player)
+	end
+end)
+
+local function onPlayerAdded(player)
+	resetPlayer(player)
+	player:GetAttributeChangedSignal("Role"):Connect(function()
+		resetPlayer(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	tokens[player] = nil
+end)
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX33"><Properties><string name="Name">ShopService</string><ProtectedString name="Source"><![CDATA[-- ShopService (Script) | ServerScriptService > TVG_Systems
+-- Pet / Emote / Weapon purchases (with in-game Cash) and Robux developer products.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+local DataService = require(script.Parent:WaitForChild("DataService"))
+
+local function tableFor(kind)
+	if kind == "Pet" then
+		return Config.Pets
+	elseif kind == "Emote" then
+		return Config.Emotes
+	elseif kind == "Weapon" then
+		return Config.Weapons
+	end
+	return nil
+end
+
+Remotes.ShopAction.OnServerEvent:Connect(function(player, action, kind, name)
+	if type(action) ~= "string" then
+		return
+	end
+	if action == "Sync" then
+		DataService.Sync(player)
+		return
+	end
+	if type(kind) ~= "string" or type(name) ~= "string" then
+		return
+	end
+	local items = tableFor(kind)
+	local item = items and items[name]
+	if not item then
+		return
+	end
+	if not DataService.Get(player) then
+		return
+	end
+
+	if action == "Buy" then
+		if DataService.Has(player, kind, name) then
+			Remotes.Notify:FireClient(player, "You already own " .. name .. ".", "info")
+			return
+		end
+		if not DataService.SpendCash(player, item.Price) then
+			Remotes.Notify:FireClient(player, "Not enough cash for " .. name .. "!", "bad")
+			return
+		end
+		DataService.Give(player, kind, name)
+		Remotes.Notify:FireClient(player, "Bought " .. name .. "!", "good")
+	elseif action == "Equip" and kind == "Pet" then
+		if not DataService.Has(player, kind, name) then
+			return
+		end
+		if DataService.GetEquippedPet(player) == name then
+			DataService.EquipPet(player, "")
+			Remotes.Notify:FireClient(player, name .. " unequipped.", "info")
+		else
+			DataService.EquipPet(player, name)
+			Remotes.Notify:FireClient(player, name .. " equipped!", "good")
+		end
+	end
+end)
+
+-- Robux (developer products). Paste real ProductIds in TVG_Config.RobuxProducts.
+MarketplaceService.ProcessReceipt = function(info)
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local data = DataService.Get(player)
+	if not data then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local receiptKey = tostring(info.PurchaseId)
+	if data.Receipts[receiptKey] then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	local product = nil
+	for _, p in pairs(Config.RobuxProducts) do
+		if p.ProductId ~= 0 and p.ProductId == info.ProductId then
+			product = p
+		end
+	end
+	if not product then
+		warn("[TinyVsGiant] Unknown ProductId " .. tostring(info.ProductId))
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	DataService.AddCash(player, product.Cash)
+	data.Receipts[receiptKey] = true
+	if not DataService.Save(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	Remotes.Notify:FireClient(player, "Thanks! +$" .. product.Cash, "good")
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX34"><Properties><string name="Name">ItemService</string><ProtectedString name="Source"><![CDATA[-- ItemService (Script) | ServerScriptService > TVG_Systems
+-- Weapons (Sword / Gun / Grappling), Emotes, and Pet followers.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local CharUtil = require(script.Parent:WaitForChild("CharUtil"))
+
+local weaponsFolder = ServerStorage:FindFirstChild("Weapons")
+local petsFolder = ServerStorage:FindFirstChild("Pets")
+
+-- ===== Weapons =====
+local FALLBACK_COLORS = {
+	Sword = Color3.fromRGB(200, 200, 215),
+	Gun = Color3.fromRGB(60, 60, 70),
+	Grappling = Color3.fromRGB(255, 190, 40),
+}
+
+local function giveWeapons(player)
+	local backpack = player:FindFirstChildOfClass("Backpack") or player:WaitForChild("Backpack", 5)
+	if not backpack then
+		return
+	end
+	local firstTool = nil
+	for name, cfg in pairs(Config.Weapons) do
+		if DataService.Has(player, "Weapon", name) and not backpack:FindFirstChild(name) and not (player.Character and player.Character:FindFirstChild(name)) then
+			local tool = nil
+			local template = weaponsFolder and weaponsFolder:FindFirstChild(name)
+			if template and template:IsA("Tool") then
+				tool = template:Clone()
+			else
+				-- no model made yet: a handle-less Tool still works for testing
+				tool = Instance.new("Tool")
+				tool.Name = name
+				tool.CanBeDropped = false
+				tool.ToolTip = cfg.Desc
+				local handle = Instance.new("Part")
+				handle.Name = "Handle"
+				handle.Size = Vector3.new(0.5, 0.5, 3)
+				handle.Color = FALLBACK_COLORS[name] or Color3.fromRGB(255, 255, 255)
+				handle.Material = Enum.Material.Metal
+				handle.CanCollide = false
+				handle.Massless = true
+				handle.Parent = tool
+				tool.Grip = CFrame.new(0, 0, -1) * CFrame.Angles(math.rad(90), 0, 0)
+			end
+			tool.Parent = backpack
+			firstTool = firstTool or tool
+		end
+	end
+	-- put the first weapon in the hand so you can use it right away
+	if firstTool and firstTool.Parent == backpack then
+		local hum = CharUtil.getHumanoid(player.Character)
+		if hum and hum.Health > 0 then
+			pcall(function()
+				hum:EquipTool(firstTool)
+			end)
+		end
+	end
+end
+
+local lastUse = {}
+
+local function tinyCharacters()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute("Role") == "Tiny" and p.Character then
+			table.insert(list, p.Character)
+		end
+	end
+	return list
+end
+
+local function getGiantChar()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute("Role") == "Giant" and CharUtil.isAlive(p.Character) then
+			return p.Character
+		end
+	end
+	return nil
+end
+
+Remotes.WeaponAction.OnServerEvent:Connect(function(player, weaponName, target)
+	if type(weaponName) ~= "string" or typeof(target) ~= "Vector3" then
+		return
+	end
+	if target ~= target or target.Magnitude > 1e6 then
+		return
+	end
+	local cfg = Config.Weapons[weaponName]
+	if not cfg then
+		return
+	end
+	if player:GetAttribute("Role") ~= "Tiny" or ReplicatedStorage:GetAttribute("Phase") ~= "Round" then
+		return
+	end
+	if not DataService.Has(player, "Weapon", weaponName) then
+		return
+	end
+	local char = player.Character
+	if not CharUtil.isAlive(char) or not char:FindFirstChild(weaponName) then
+		return
+	end
+
+	lastUse[player] = lastUse[player] or {}
+	local t = os.clock()
+	if t - (lastUse[player][weaponName] or 0) < cfg.Cooldown then
+		return
+	end
+	lastUse[player][weaponName] = t
+
+	local root = CharUtil.root(char)
+	local head = char:FindFirstChild("Head") or root
+	local giantChar = getGiantChar()
+
+	if weaponName == "Sword" then
+		if not giantChar then
+			return
+		end
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { giantChar }
+		local parts = Workspace:GetPartBoundsInRadius(root.Position, cfg.Range, params)
+		if #parts > 0 then
+			CharUtil.getHumanoid(giantChar):TakeDamage(cfg.Damage)
+			Remotes.AbilityFx:FireClient(player, "PunchHit")
+		end
+	elseif weaponName == "Gun" then
+		local origin = head.Position
+		local dir = target - origin
+		if dir.Magnitude < 0.1 then
+			return
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = tinyCharacters()
+		local result = Workspace:Raycast(origin, dir.Unit * cfg.Range, params)
+		if result and giantChar and result.Instance:IsDescendantOf(giantChar) then
+			CharUtil.getHumanoid(giantChar):TakeDamage(cfg.Damage)
+			Remotes.AbilityFx:FireClient(player, "PunchHit")
+		end
+	elseif weaponName == "Grappling" then
+		local origin = head.Position
+		local dir = target - origin
+		if dir.Magnitude < 0.1 then
+			return
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = tinyCharacters()
+		local result = Workspace:Raycast(origin, dir.Unit * cfg.Range, params)
+		if result then
+			Remotes.WeaponFx:FireClient(player, "Grapple", result.Position, cfg.Speed)
+		end
+	end
+end)
+
+-- ===== Emotes =====
+local lastEmote = {}
+
+Remotes.EmoteRequest.OnServerEvent:Connect(function(player, name)
+	if type(name) ~= "string" then
+		return
+	end
+	local emote = Config.Emotes[name]
+	if not emote then
+		return
+	end
+	if not DataService.Has(player, "Emote", name) then
+		Remotes.Notify:FireClient(player, "You don't own the " .. name .. " emote yet.", "bad")
+		return
+	end
+	local t = os.clock()
+	if t - (lastEmote[player] or 0) < math.max(0, Config.EmoteCooldown - 0.4) then
+		return
+	end
+	lastEmote[player] = t
+	local hum = CharUtil.getHumanoid(player.Character)
+	if hum and hum.Health > 0 then
+		hum.Jump = true
+	end
+	Remotes.EmoteBroadcast:FireAllClients(player, name, emote.Emoji)
+end)
+
+-- ===== Pets (visual follower, optional) =====
+local followers = {}
+
+local function removePet(player)
+	local m = followers[player]
+	if m then
+		m:Destroy()
+		followers[player] = nil
+	end
+end
+
+local function refreshPet(player)
+	removePet(player)
+	local name = DataService.GetEquippedPet(player)
+	if name == "" or not petsFolder then
+		return
+	end
+	local template = petsFolder:FindFirstChild(name)
+	if not template or not template:IsA("Model") then
+		return
+	end
+	local m = template:Clone()
+	m.Name = "Pet_" .. player.Name
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+		end
+	end
+	if not m.PrimaryPart then
+		m.PrimaryPart = m:FindFirstChildWhichIsA("BasePart", true)
+	end
+	if not m.PrimaryPart then
+		m:Destroy()
+		return
+	end
+	m.Parent = Workspace
+	followers[player] = m
+end
+
+RunService.Heartbeat:Connect(function()
+	for player, model in pairs(followers) do
+		local root = CharUtil.root(player.Character)
+		if root and model.Parent then
+			local s = CharUtil.getScale(player.Character)
+			local bob = math.sin(os.clock() * 3) * 0.4 * s
+			local goal = root.CFrame * CFrame.new(2.5 * s, -1 * s + bob, 3 * s)
+			model:PivotTo(model:GetPivot():Lerp(goal, 0.15))
+		end
+	end
+end)
+
+DataService.Changed:Connect(refreshPet)
+
+local function onPlayerAdded(player)
+	player:GetAttributeChangedSignal("Role"):Connect(function()
+		if player:GetAttribute("Role") == "Tiny" then
+			task.spawn(giveWeapons, player)
+		end
+	end)
+	player.CharacterAdded:Connect(function()
+		task.wait(1)
+		refreshPet(player)
+		if player:GetAttribute("Role") == "Tiny" then
+			giveWeapons(player)
+		end
+	end)
+	if player:GetAttribute("Role") == "Tiny" then
+		task.spawn(giveWeapons, player)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	removePet(player)
+	lastUse[player] = nil
+	lastEmote[player] = nil
+end)
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX35"><Properties><string name="Name">AdminService</string><ProtectedString name="Source"><![CDATA[-- AdminService (Script) | ServerScriptService > TVG_Systems
+-- Admin commands. Every command is checked on the server, so only real admins can run them.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local MessagingService = game:GetService("MessagingService")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local CharUtil = require(script.Parent:WaitForChild("CharUtil"))
+
+local adminCache = {}
+
+local function computeAdmin(player)
+	local cfg = Config.Admin
+	if cfg.StudioIsAdmin and RunService:IsStudio() then
+		return true
+	end
+	if table.find(cfg.UserIds, player.UserId) then
+		return true
+	end
+	if cfg.GameOwnerIsAdmin then
+		if game.CreatorType == Enum.CreatorType.User and game.CreatorId == player.UserId then
+			return true
+		end
+		if game.CreatorType == Enum.CreatorType.Group and game.CreatorId ~= 0 then
+			local ok, rank = pcall(function()
+				return player:GetRankInGroup(game.CreatorId)
+			end)
+			if ok and rank >= 255 then
+				return true
+			end
+		end
+	end
+	if cfg.GroupId and cfg.GroupId ~= 0 then
+		local ok, rank = pcall(function()
+			return player:GetRankInGroup(cfg.GroupId)
+		end)
+		if ok and rank >= cfg.MinRank then
+			return true
+		end
+	end
+	return false
+end
+
+local function isAdmin(player)
+	return adminCache[player] == true
+end
+
+local function reply(player, text, kind)
+	Remotes.AdminReply:FireClient(player, text, kind or "info")
+end
+
+local function onPlayerAdded(player)
+	task.spawn(function()
+		local ok = computeAdmin(player)
+		adminCache[player] = ok
+		player:SetAttribute("IsAdmin", ok) -- the client uses this to show the Open button
+	end)
+end
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(p)
+end
+Players.PlayerRemoving:Connect(function(p)
+	adminCache[p] = nil
+end)
+
+-- ===== helpers =====
+local function findPlayers(sender, token)
+	token = string.lower(token or "")
+	if token == "me" or token == "" then
+		return { sender }
+	elseif token == "all" then
+		return Players:GetPlayers()
+	elseif token == "others" then
+		local list = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= sender then
+				table.insert(list, p)
+			end
+		end
+		return list
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if string.lower(p.Name) == token or string.lower(p.DisplayName) == token then
+			return { p }
+		end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if string.sub(string.lower(p.Name), 1, #token) == token or string.sub(string.lower(p.DisplayName), 1, #token) == token then
+			return { p }
+		end
+	end
+	return {}
+end
+
+local function targetsOrFail(sender, token)
+	local list = findPlayers(sender, token)
+	if #list == 0 then
+		reply(sender, "No player matches '" .. tostring(token) .. "'.", "bad")
+		return nil
+	end
+	return list
+end
+
+local function names(list)
+	if #list == 1 then
+		return list[1].Name
+	end
+	return #list .. " players"
+end
+
+local function matchKey(dict, text)
+	local lower = string.lower(text or "")
+	for key in pairs(dict) do
+		if string.lower(key) == lower then
+			return key
+		end
+	end
+	return nil
+end
+
+-- ===== commands =====
+local commands = {}
+
+commands.help = function(sender)
+	reply(sender, "Commands:", "good")
+	for _, entry in ipairs(Config.AdminCommands) do
+		reply(sender, entry[1] .. "  -  " .. entry[2], "info")
+	end
+end
+
+commands.cash = function(sender, args)
+	local amount = tonumber(args[2])
+	if not amount then
+		return reply(sender, "Usage: cash <player> <amount>", "bad")
+	end
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		DataService.AddCash(p, amount)
+	end
+	reply(sender, "Added $" .. amount .. " to " .. names(list) .. ".", "good")
+end
+
+commands.setcash = function(sender, args)
+	local amount = tonumber(args[2])
+	if not amount then
+		return reply(sender, "Usage: setcash <player> <amount>", "bad")
+	end
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		local d = DataService.Get(p)
+		if d then
+			DataService.AddCash(p, math.max(0, amount) - d.Cash)
+		end
+	end
+	reply(sender, "Set cash of " .. names(list) .. " to $" .. amount .. ".", "good")
+end
+
+commands.give = function(sender, args)
+	local kinds = { pet = "Pet", emote = "Emote", weapon = "Weapon" }
+	local kind = kinds[string.lower(args[2] or "")]
+	if not kind then
+		return reply(sender, "Usage: give <player> <Pet|Emote|Weapon> <name>", "bad")
+	end
+	local source = (kind == "Pet" and Config.Pets) or (kind == "Emote" and Config.Emotes) or Config.Weapons
+	local itemName = matchKey(source, args[3])
+	if not itemName then
+		return reply(sender, "No " .. kind .. " called '" .. tostring(args[3]) .. "'.", "bad")
+	end
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		if DataService.Get(p) then
+			DataService.Give(p, kind, itemName)
+		end
+	end
+	reply(sender, "Gave " .. itemName .. " to " .. names(list) .. ".", "good")
+end
+
+commands.giant = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	ReplicatedStorage:SetAttribute("ForceGiantUserId", list[1].UserId)
+	reply(sender, list[1].Name .. " will be the Giant in the next round.", "good")
+end
+
+commands.scale = function(sender, args)
+	local n = tonumber(args[2])
+	if not n or n < 0.1 or n > 30 then
+		return reply(sender, "Usage: scale <player> <0.1 - 30>", "bad")
+	end
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		if CharUtil.isAlive(p.Character) then
+			CharUtil.setScale(p.Character, n)
+		end
+	end
+	reply(sender, "Scaled " .. names(list) .. " to " .. n .. ".", "good")
+end
+
+commands.speed = function(sender, args)
+	local n = tonumber(args[2])
+	if not n or n < 0 or n > 200 then
+		return reply(sender, "Usage: speed <player> <0 - 200>", "bad")
+	end
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		local hum = CharUtil.getHumanoid(p.Character)
+		if hum then
+			hum.WalkSpeed = n
+		end
+	end
+	reply(sender, "Set speed of " .. names(list) .. " to " .. n .. ".", "good")
+end
+
+commands.heal = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		local hum = CharUtil.getHumanoid(p.Character)
+		if hum then
+			hum.Health = hum.MaxHealth
+		end
+	end
+	reply(sender, "Healed " .. names(list) .. ".", "good")
+end
+
+commands.kill = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		local hum = CharUtil.getHumanoid(p.Character)
+		if hum then
+			hum.Health = 0
+		end
+	end
+	reply(sender, "Killed " .. names(list) .. ".", "good")
+end
+
+local function teleport(list, destPlayer)
+	local destRoot = CharUtil.root(destPlayer.Character)
+	if not destRoot then
+		return false
+	end
+	for _, p in ipairs(list) do
+		local root = CharUtil.root(p.Character)
+		if root and p ~= destPlayer then
+			root.CFrame = destRoot.CFrame * CFrame.new(0, 0, -4) + Vector3.new(0, 3, 0)
+		end
+	end
+	return true
+end
+
+commands.tp = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	local dest = list and targetsOrFail(sender, args[2])
+	if not list or not dest then
+		return
+	end
+	if teleport(list, dest[1]) then
+		reply(sender, "Teleported " .. names(list) .. " to " .. dest[1].Name .. ".", "good")
+	else
+		reply(sender, dest[1].Name .. " has no character.", "bad")
+	end
+end
+
+commands.bring = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	if teleport(list, sender) then
+		reply(sender, "Brought " .. names(list) .. ".", "good")
+	else
+		reply(sender, "You have no character.", "bad")
+	end
+end
+
+commands["goto"] = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	if teleport({ sender }, list[1]) then
+		reply(sender, "Teleported to " .. list[1].Name .. ".", "good")
+	else
+		reply(sender, list[1].Name .. " has no character.", "bad")
+	end
+end
+
+commands.kick = function(sender, args)
+	local list = targetsOrFail(sender, args[1])
+	if not list then
+		return
+	end
+	local reason = table.concat(args, " ", 2)
+	if reason == "" then
+		reason = "Removed by an admin."
+	end
+	for _, p in ipairs(list) do
+		if p ~= sender then
+			p:Kick(reason)
+		end
+	end
+	reply(sender, "Kicked " .. names(list) .. ".", "good")
+end
+
+commands.announce = function(sender, args)
+	local text = table.concat(args, " ")
+	if text == "" then
+		return reply(sender, "Usage: announce <message>", "bad")
+	end
+	if #text > 200 then
+		text = string.sub(text, 1, 200)
+	end
+	Remotes.AdminMessage:FireAllClients(text, "Server")
+	reply(sender, "Announcement sent.", "good")
+end
+
+-- ===== Global (all servers) =====
+local TOPIC = "TVG_Admin"
+
+local function publish(payload)
+	payload.job = game.JobId
+	local ok, err = pcall(function()
+		MessagingService:PublishAsync(TOPIC, payload)
+	end)
+	if not ok then
+		warn("[TinyVsGiant] Global command could not be sent to other servers (works only in a published game): " .. tostring(err))
+	end
+	return ok
+end
+
+-- ===== Giant All / Tiny All / Normal All (size only) =====
+local function applyScaleAll(scale)
+	ReplicatedStorage:SetAttribute("AdminAllScale", scale)
+	for _, p in ipairs(Players:GetPlayers()) do
+		if CharUtil.isAlive(p.Character) then
+			CharUtil.setScale(p.Character, scale or 1)
+		end
+	end
+end
+
+-- new characters keep the size until the next round starts
+ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(function()
+	if ReplicatedStorage:GetAttribute("Phase") == "Hiding" then
+		ReplicatedStorage:SetAttribute("AdminAllScale", nil)
+	end
+end)
+local function keepScaleOnSpawn(player)
+	player.CharacterAdded:Connect(function(char)
+		local scale = ReplicatedStorage:GetAttribute("AdminAllScale")
+		if scale then
+			task.wait(0.6)
+			if char.Parent and ReplicatedStorage:GetAttribute("AdminAllScale") == scale then
+				CharUtil.setScale(char, scale)
+			end
+		end
+	end)
+end
+Players.PlayerAdded:Connect(keepScaleOnSpawn)
+for _, p in ipairs(Players:GetPlayers()) do
+	keepScaleOnSpawn(p)
+end
+
+local function scaleValue(kind)
+	if kind == "giant" then
+		return Config.GiantScale
+	elseif kind == "tiny" then
+		return Config.TinyScale
+	end
+	return nil
+end
+
+local function scaleAllCommand(kind, isGlobal)
+	return function(sender)
+		applyScaleAll(scaleValue(kind))
+		local label = (kind == "giant" and "GIANT") or (kind == "tiny" and "TINY") or "normal size"
+		Remotes.Notify:FireAllClients("[Admin] Everyone is now " .. label .. "!", "info")
+		if isGlobal then
+			publish({ type = "scale", kind = kind })
+			reply(sender, "Sent to every server: everyone " .. label .. ".", "good")
+		else
+			reply(sender, "Everyone in this server: " .. label .. ".", "good")
+		end
+	end
+end
+
+commands.giantall = scaleAllCommand("giant", false)
+commands.giantallglobal = scaleAllCommand("giant", true)
+commands.tinyall = scaleAllCommand("tiny", false)
+commands.tinyallglobal = scaleAllCommand("tiny", true)
+commands.normalall = scaleAllCommand("normal", false)
+commands.normalallglobal = scaleAllCommand("normal", true)
+
+-- ===== Global Message =====
+commands.gmessage = function(sender, args, rest)
+	local text = rest
+	if text == "" then
+		return reply(sender, "Usage: gmessage <message>", "bad")
+	end
+	if #text > 200 then
+		text = string.sub(text, 1, 200)
+	end
+	Remotes.AdminMessage:FireAllClients(text, "Global")
+	publish({ type = "message", text = text })
+	reply(sender, "Global message sent to every server.", "good")
+end
+
+-- ===== Polls (Server Poll / Global Poll) =====
+local poll = nil
+local pending = {} -- global results being added up, by poll id
+
+local function pollCounts(p)
+	local c = {}
+	for i = 1, #p.options do
+		c[i] = 0
+	end
+	for _, idx in pairs(p.votes) do
+		c[idx] = c[idx] + 1
+	end
+	return c
+end
+
+local function winnerText(options, counts)
+	local best, bestCount, tie = 0, -1, false
+	for i, n in ipairs(counts) do
+		if n > bestCount then
+			best, bestCount, tie = i, n, false
+		elseif n == bestCount then
+			tie = true
+		end
+	end
+	if bestCount <= 0 then
+		return "No votes were cast."
+	end
+	if tie then
+		return "It's a tie with " .. bestCount .. " votes each!"
+	end
+	return options[best] .. " wins with " .. bestCount .. " votes!"
+end
+
+local function endPoll(id)
+	if not poll or poll.id ~= id then
+		return
+	end
+	local p = poll
+	poll = nil
+	local counts = pollCounts(p)
+	Remotes.PollEnd:FireAllClients(id, counts)
+	if not p.isGlobal then
+		Remotes.Notify:FireAllClients("Poll: " .. p.question .. "  " .. winnerText(p.options, counts), "good")
+		return
+	end
+	-- global: add every server's votes together
+	local entry = pending[id] or { sum = {} }
+	pending[id] = entry
+	for i, n in ipairs(counts) do
+		entry.sum[i] = (entry.sum[i] or 0) + n
+	end
+	publish({ type = "pollresult", id = id, counts = counts })
+	task.delay(6, function()
+		local e = pending[id]
+		pending[id] = nil
+		if e then
+			local total = {}
+			for i = 1, #p.options do
+				total[i] = e.sum[i] or 0
+			end
+			Remotes.Notify:FireAllClients("Global poll: " .. p.question .. "  " .. winnerText(p.options, total), "good")
+		end
+	end)
+end
+
+local function startPoll(id, question, options, duration, isGlobal)
+	if poll then
+		return false
+	end
+	poll = {
+		id = id,
+		question = question,
+		options = options,
+		votes = {},
+		isGlobal = isGlobal,
+		endAt = Workspace:GetServerTimeNow() + duration,
+	}
+	Remotes.PollStart:FireAllClients(id, question, options, poll.endAt, isGlobal)
+	task.delay(duration, function()
+		endPoll(id)
+	end)
+	return true
+end
+
+Remotes.PollVote.OnServerEvent:Connect(function(player, id, index)
+	if not poll or poll.id ~= id or type(index) ~= "number" then
+		return
+	end
+	index = math.floor(index)
+	if index < 1 or index > #poll.options then
+		return
+	end
+	poll.votes[player.UserId] = index
+	Remotes.PollUpdate:FireAllClients(id, pollCounts(poll))
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	if poll then
+		task.wait(3)
+		if poll then
+			Remotes.PollStart:FireClient(player, poll.id, poll.question, poll.options, poll.endAt, poll.isGlobal)
+			Remotes.PollUpdate:FireClient(player, poll.id, pollCounts(poll))
+		end
+	end
+end)
+
+local function trim(s)
+	return (string.gsub(s, "^%s*(.-)%s*$", "%1"))
+end
+
+local function parsePoll(sender, rest)
+	local first, remainder = string.match(rest, "^(%d+)%s+(.+)$")
+	local duration = 20
+	if first then
+		duration = math.clamp(tonumber(first), 5, 120)
+		rest = remainder
+	end
+	local parts = {}
+	for piece in string.gmatch(rest, "[^|]+") do
+		piece = trim(piece)
+		if piece ~= "" then
+			table.insert(parts, piece)
+		end
+	end
+	local question = table.remove(parts, 1)
+	if not question or #parts < 2 then
+		reply(sender, "Usage: poll [seconds] <question> | <option 1> | <option 2> | ... (2 to 5 options)", "bad")
+		return nil
+	end
+	local options = {}
+	for i = 1, math.min(5, #parts) do
+		options[i] = string.sub(parts[i], 1, 40)
+	end
+	return string.sub(question, 1, 120), options, duration
+end
+
+local function newPollId()
+	return tostring(os.time()) .. tostring(math.random(1000, 9999))
+end
+
+commands.poll = function(sender, args, rest)
+	local question, options, duration = parsePoll(sender, rest)
+	if not question then
+		return
+	end
+	if not startPoll(newPollId(), question, options, duration, false) then
+		return reply(sender, "A poll is already running in this server.", "bad")
+	end
+	reply(sender, "Server poll started (" .. duration .. "s).", "good")
+end
+
+commands.gpoll = function(sender, args, rest)
+	local question, options, duration = parsePoll(sender, rest)
+	if not question then
+		return
+	end
+	local id = newPollId()
+	if not startPoll(id, question, options, duration, true) then
+		return reply(sender, "A poll is already running in this server.", "bad")
+	end
+	publish({ type = "poll", id = id, question = question, options = options, duration = duration })
+	reply(sender, "Global poll started on every server (" .. duration .. "s).", "good")
+end
+
+-- ===== messages from other servers =====
+pcall(function()
+	MessagingService:SubscribeAsync(TOPIC, function(message)
+		local d = message.Data
+		if type(d) ~= "table" then
+			return
+		end
+		if d.job == game.JobId and game.JobId ~= "" then
+			return
+		end
+		if d.type == "message" and type(d.text) == "string" then
+			Remotes.AdminMessage:FireAllClients(string.sub(d.text, 1, 200), "Global")
+		elseif d.type == "scale" and (d.kind == "giant" or d.kind == "tiny" or d.kind == "normal") then
+			applyScaleAll(scaleValue(d.kind))
+			local label = (d.kind == "giant" and "GIANT") or (d.kind == "tiny" and "TINY") or "normal size"
+			Remotes.Notify:FireAllClients("[Admin] Everyone is now " .. label .. "!", "info")
+		elseif d.type == "poll" and type(d.id) == "string" and type(d.question) == "string" and type(d.options) == "table" then
+			local duration = math.clamp(tonumber(d.duration) or 20, 5, 120)
+			local options = {}
+			for i = 1, math.min(5, #d.options) do
+				options[i] = string.sub(tostring(d.options[i]), 1, 40)
+			end
+			if #options >= 2 then
+				startPoll(d.id, string.sub(d.question, 1, 120), options, duration, true)
+			end
+		elseif d.type == "pollresult" and type(d.id) == "string" and type(d.counts) == "table" then
+			local entry = pending[d.id] or { sum = {} }
+			pending[d.id] = entry
+			for i, n in ipairs(d.counts) do
+				if type(n) == "number" then
+					entry.sum[i] = (entry.sum[i] or 0) + n
+				end
+			end
+		end
+	end)
+end)
+
+-- ===== receive =====
+local lastRun = {}
+
+-- multi-word names (longest first)
+local ALIASES = {
+	{ { "giant", "all", "global" }, "giantallglobal" },
+	{ { "giant", "all", "server" }, "giantall" },
+	{ { "tiny", "all", "global" }, "tinyallglobal" },
+	{ { "tiny", "all", "server" }, "tinyall" },
+	{ { "normal", "all", "global" }, "normalallglobal" },
+	{ { "normal", "all", "server" }, "normalall" },
+	{ { "global", "message" }, "gmessage" },
+	{ { "server", "message" }, "announce" },
+	{ { "global", "poll" }, "gpoll" },
+	{ { "server", "poll" }, "poll" },
+	{ { "giant", "all" }, "giantall" },
+	{ { "tiny", "all" }, "tinyall" },
+	{ { "normal", "all" }, "normalall" },
+}
+
+Remotes.AdminCommand.OnServerEvent:Connect(function(player, text)
+	if not isAdmin(player) then
+		return -- not an admin: do nothing, say nothing
+	end
+	if type(text) ~= "string" or #text > 300 then
+		return
+	end
+	local t = os.clock()
+	if t - (lastRun[player] or 0) < 0.2 then
+		return
+	end
+	lastRun[player] = t
+
+	text = string.gsub(text, "^[/:;!]", "")
+	local words = {}
+	for word in string.gmatch(text, "%S+") do
+		table.insert(words, word)
+	end
+	if #words == 0 then
+		return
+	end
+
+	-- commands written with spaces, e.g. "Global Message hi" or "Giant All (Server)"
+	local name = nil
+	local used = 1
+	for _, alias in ipairs(ALIASES) do
+		local n = #alias[1]
+		if #words >= n then
+			local match = true
+			for i = 1, n do
+				local w = string.lower(string.gsub(words[i], "[%(%)]", ""))
+				if w ~= alias[1][i] then
+					match = false
+					break
+				end
+			end
+			if match then
+				name = alias[2]
+				used = n
+				break
+			end
+		end
+	end
+	if not name then
+		name = string.lower(words[1])
+	end
+	local args = {}
+	for i = used + 1, #words do
+		table.insert(args, words[i])
+	end
+	local rest = table.concat(args, " ")
+
+	local handler = commands[name]
+	if not handler then
+		return reply(player, "Unknown command '" .. name .. "'. Type help.", "bad")
+	end
+	local ok, err = pcall(handler, player, args, rest)
+	if not ok then
+		warn("[TinyVsGiant] Admin command error: " .. tostring(err))
+		reply(player, "That command failed.", "bad")
+	end
+end)
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerStorage" referent="RBX40"><Properties><string name="Name">ServerStorage</string></Properties><Item class="Folder" referent="RBX38"><Properties><string name="Name">Weapons</string></Properties></Item><Item class="Folder" referent="RBX39"><Properties><string name="Name">Pets</string></Properties></Item></Item><Item class="StarterGui" referent="RBX58"><Properties><string name="Name">StarterGui</string></Properties></Item><Item class="StarterPack" referent="RBX59"><Properties><string name="Name">StarterPack</string></Properties></Item><Item class="StarterPlayer" referent="RBX55"><Properties><string name="Name">StarterPlayer</string><float name="CameraMaxZoomDistance">200</float></Properties><Item class="StarterPlayerScripts" referent="RBX53"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX52"><Properties><string name="Name">TVG_Client</string></Properties><Item class="LocalScript" referent="RBX41"><Properties><string name="Name">HudClient</string><ProtectedString name="Source"><![CDATA[-- HudClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Status text, phase timer, cash, role, tinies left, giant health bar, toasts, round result popup.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local function statusFor(phase, role)
+	if phase == "Waiting" then
+		return "Waiting for players... (need " .. Config.MinPlayers .. ")"
+	elseif phase == "NoMaps" then
+		return "No maps found in ReplicatedStorage > Maps"
+	elseif phase == "Intermission" then
+		return "Intermission"
+	elseif phase == "Voting" then
+		return "Vote for a map!"
+	elseif phase == "Roulette" then
+		return "Choosing the Giant..."
+	elseif phase == "Hiding" then
+		if role == "Giant" then
+			return "Get ready, Giant!"
+		elseif role == "Tiny" then
+			return "HIDE! The Giant is coming!"
+		end
+		return "Round starting..."
+	elseif phase == "Round" then
+		if role == "Giant" then
+			return "Catch all the Tinies!"
+		elseif role == "Tiny" then
+			return "Survive and beat the Giant!"
+		elseif role == "Caught" then
+			return "You were caught. Spectating..."
+		end
+		return "Round in progress"
+	elseif phase == "Result" then
+		return "Round over"
+	end
+	return phase
+end
+
+local ROLE_TEXT = { Giant = "GIANT", Tiny = "TINY", Caught = "CAUGHT", Lobby = "LOBBY" }
+
+UIAnim.onGui(playerGui, "HudGui", function(hud)
+	hud.Enabled = true
+	UIAnim.bindAll(hud)
+	UIAnim.show(hud, { "StatusLabel", "TimerLabel", "CashLabel", "RoleLabel", "RobuxShopButton" }, true)
+	UIAnim.show(hud, { "Fill", "HealthLabel" }, false)
+
+	local statusLabel = hud:FindFirstChild("StatusLabel", true)
+	local timerLabel = hud:FindFirstChild("TimerLabel", true)
+	local cashLabel = hud:FindFirstChild("CashLabel", true)
+	local roleLabel = hud:FindFirstChild("RoleLabel", true)
+	local tinyLabel = hud:FindFirstChild("TinyCountLabel", true)
+	local notifyLabel = hud:FindFirstChild("NotifyLabel", true)
+	local resultFrame = hud:FindFirstChild("ResultFrame", true)
+	local resultTitle = hud:FindFirstChild("ResultTitle", true)
+	local resultReward = hud:FindFirstChild("ResultReward", true)
+	local healthBar = hud:FindFirstChild("GiantHealthBar", true)
+	local healthFill = healthBar and healthBar:FindFirstChild("Fill", true)
+	local healthLabel = healthBar and healthBar:FindFirstChild("HealthLabel", true)
+
+	if notifyLabel then
+		notifyLabel.Visible = false
+	end
+	if resultFrame then
+		resultFrame.Visible = false
+	end
+
+	-- Status
+	local lastStatus = ""
+	local function refreshStatus()
+		local text = statusFor(ReplicatedStorage:GetAttribute("Phase") or "Waiting", player:GetAttribute("Role") or "Lobby")
+		if statusLabel and text ~= lastStatus then
+			lastStatus = text
+			statusLabel.Text = text
+			UIAnim.pulse(statusLabel, 1.08, 0.25)
+		end
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(refreshStatus)
+	player:GetAttributeChangedSignal("Role"):Connect(refreshStatus)
+	refreshStatus()
+
+	-- Role
+	local function refreshRole()
+		if roleLabel then
+			roleLabel.Text = ROLE_TEXT[player:GetAttribute("Role") or "Lobby"] or "LOBBY"
+			UIAnim.pulse(roleLabel, 1.2, 0.3)
+		end
+	end
+	player:GetAttributeChangedSignal("Role"):Connect(refreshRole)
+	refreshRole()
+
+	-- Timer
+	local lastSecond = -1
+	RunService.Heartbeat:Connect(function()
+		if not timerLabel then
+			return
+		end
+		local endAt = ReplicatedStorage:GetAttribute("PhaseEnd") or 0
+		if endAt <= 0 then
+			if timerLabel.Text ~= "" then
+				timerLabel.Text = ""
+			end
+			lastSecond = -1
+			return
+		end
+		local remaining = math.max(0, math.ceil(endAt - Workspace:GetServerTimeNow()))
+		if remaining ~= lastSecond then
+			lastSecond = remaining
+			timerLabel.Text = UIAnim.clock(remaining)
+			if remaining > 0 and remaining <= 5 then
+				UIAnim.pulse(timerLabel, 1.25, 0.3)
+			end
+		end
+	end)
+
+	-- Cash
+	task.spawn(function()
+		local leaderstats = player:WaitForChild("leaderstats")
+		local cash = leaderstats:WaitForChild("Cash")
+		local shown = cash.Value
+		if cashLabel then
+			cashLabel.Text = "$" .. UIAnim.number(shown)
+		end
+		cash.Changed:Connect(function(value)
+			if cashLabel then
+				UIAnim.countUp(cashLabel, shown, value, "$")
+				UIAnim.pulse(cashLabel, 1.2, 0.3)
+			end
+			shown = value
+		end)
+	end)
+
+	-- Tinies left
+	local function refreshTinies()
+		if not tinyLabel then
+			return
+		end
+		local phase = ReplicatedStorage:GetAttribute("Phase")
+		local show = phase == "Hiding" or phase == "Round"
+		tinyLabel.Text = "Tinies left: " .. tostring(ReplicatedStorage:GetAttribute("TinyAlive") or 0)
+		if show and not tinyLabel.Visible then
+			UIAnim.pop(tinyLabel)
+		elseif not show and tinyLabel.Visible then
+			UIAnim.hide(tinyLabel)
+		elseif show then
+			UIAnim.pulse(tinyLabel, 1.15, 0.25)
+		end
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("TinyAlive"):Connect(refreshTinies)
+	ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(refreshTinies)
+	if tinyLabel then
+		tinyLabel.Visible = false
+	end
+
+	-- Giant health bar (optional)
+	local function refreshHealth()
+		if not healthBar then
+			return
+		end
+		local phase = ReplicatedStorage:GetAttribute("Phase")
+		local show = phase == "Hiding" or phase == "Round"
+		if show and not healthBar.Visible then
+			UIAnim.pop(healthBar)
+		elseif not show and healthBar.Visible then
+			UIAnim.hide(healthBar)
+		end
+		local hp = ReplicatedStorage:GetAttribute("GiantHealth") or 0
+		local maxHp = math.max(1, ReplicatedStorage:GetAttribute("GiantMaxHealth") or Config.GiantMaxHealth)
+		if healthFill then
+			local size = UIAnim.rememberSize(healthFill)
+			UIAnim.tween(healthFill, 0.25, { Size = UDim2.new(math.clamp(hp / maxHp, 0, 1), 0, size.Y.Scale, size.Y.Offset) })
+		end
+		if healthLabel then
+			healthLabel.Text = "Giant HP: " .. tostring(hp) .. " / " .. tostring(maxHp)
+		end
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("GiantHealth"):Connect(refreshHealth)
+	ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(refreshHealth)
+	if healthBar then
+		healthBar.Visible = false
+	end
+
+	-- Toasts
+	local toastToken = 0
+	Remotes.Notify.OnClientEvent:Connect(function(text, kind)
+		if not notifyLabel then
+			return
+		end
+		toastToken = toastToken + 1
+		local token = toastToken
+		notifyLabel.Text = tostring(text)
+		if kind == "good" then
+			notifyLabel.TextColor3 = Color3.fromRGB(110, 255, 130)
+		elseif kind == "bad" then
+			notifyLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+		else
+			notifyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		end
+		notifyLabel.TextTransparency = 1
+		notifyLabel.Visible = true
+		UIAnim.slideIn(notifyLabel, -30)
+		UIAnim.tween(notifyLabel, 0.25, { TextTransparency = 0 })
+		task.delay(3, function()
+			if token == toastToken then
+				local t = UIAnim.tween(notifyLabel, 0.4, { TextTransparency = 1 })
+				t.Completed:Connect(function()
+					if token == toastToken then
+						notifyLabel.Visible = false
+					end
+				end)
+			end
+		end)
+	end)
+
+	-- Round result popup
+	Remotes.RoundResult.OnClientEvent:Connect(function(title, subtitle)
+		if resultTitle then
+			resultTitle.Text = tostring(title)
+		end
+		if resultReward then
+			resultReward.Text = tostring(subtitle)
+		end
+		if resultFrame then
+			UIAnim.open(resultFrame, resultFrame)
+			task.delay(math.max(2, Config.ResultTime - 1), function()
+				UIAnim.close(resultFrame, resultFrame)
+			end)
+		end
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX42"><Properties><string name="Name">VoteClient</string><ProtectedString name="Source"><![CDATA[-- VoteClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Map vote window: Option1..Option3 slots.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+UIAnim.onGui(playerGui, "VoteGui", function(gui)
+	gui.Enabled = false
+	UIAnim.bindAll(gui)
+	UIAnim.show(gui, { "Main", "Title", "TimerLabel", "Options", "MapImage", "MapName", "VoteCount", "VoteButton" }, false)
+
+	local main = gui:FindFirstChild("Main", true) or gui:FindFirstChildWhichIsA("Frame")
+	local timerLabel = gui:FindFirstChild("TimerLabel", true)
+	local slots = {}
+	local myVote = nil
+
+	local function refreshButtons()
+		for _, slot in pairs(slots) do
+			if slot.button and slot.button:IsA("TextButton") then
+				if slot.mapName ~= nil and slot.mapName == myVote then
+					slot.button.Text = "Voted!"
+				else
+					slot.button.Text = "Vote"
+				end
+			end
+		end
+	end
+
+	for i = 1, Config.MapChoices do
+		local frame = gui:FindFirstChild("Option" .. i, true)
+		if frame then
+			local slot = {
+				frame = frame,
+				name = frame:FindFirstChild("MapName", true),
+				button = frame:FindFirstChild("VoteButton", true),
+				count = frame:FindFirstChild("VoteCount", true),
+				image = frame:FindFirstChild("MapImage", true),
+				mapName = nil,
+			}
+			frame.Visible = false
+			slots[i] = slot
+			local button = slot.button or (frame:IsA("GuiButton") and frame or nil)
+			if button then
+				button.Activated:Connect(function()
+					if slot.mapName and ReplicatedStorage:GetAttribute("Phase") == "Voting" then
+						myVote = slot.mapName
+						Remotes.CastVote:FireServer(slot.mapName)
+						refreshButtons()
+						UIAnim.pulse(frame, 1.08, 0.3)
+					end
+				end)
+			end
+		end
+	end
+
+	Remotes.VoteOptions.OnClientEvent:Connect(function(options)
+		myVote = nil
+		for i, slot in pairs(slots) do
+			local option = options[i]
+			if option then
+				slot.mapName = option.Name
+				if slot.name then
+					slot.name.Text = option.Name
+				end
+				if slot.count then
+					slot.count.Text = "0"
+				end
+				if slot.image and option.Thumb ~= "" then
+					slot.image.Image = option.Thumb
+				end
+				UIAnim.pop(slot.frame, 0.25 + (i - 1) * 0.12)
+			else
+				slot.mapName = nil
+				slot.frame.Visible = false
+			end
+		end
+		refreshButtons()
+		UIAnim.open(gui, main)
+	end)
+
+	Remotes.VoteUpdate.OnClientEvent:Connect(function(counts)
+		for _, slot in pairs(slots) do
+			if slot.mapName and slot.count then
+				local n = tostring(counts[slot.mapName] or 0)
+				if slot.count.Text ~= n then
+					slot.count.Text = n
+					UIAnim.pulse(slot.count, 1.4, 0.3)
+				end
+			end
+		end
+	end)
+
+	ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(function()
+		if ReplicatedStorage:GetAttribute("Phase") ~= "Voting" and gui.Enabled then
+			UIAnim.close(gui, main)
+		end
+	end)
+
+	local lastSecond = -1
+	RunService.Heartbeat:Connect(function()
+		if timerLabel and gui.Enabled then
+			local remaining = math.max(0, math.ceil((ReplicatedStorage:GetAttribute("PhaseEnd") or 0) - Workspace:GetServerTimeNow()))
+			if remaining ~= lastSecond then
+				lastSecond = remaining
+				timerLabel.Text = tostring(remaining)
+			end
+		end
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX43"><Properties><string name="Name">RouletteClient</string><ProtectedString name="Source"><![CDATA[-- RouletteClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Spinning roulette of player cards (avatar + name). Lands on the Giant.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local rng = Random.new()
+local thumbCache = {}
+
+local function getThumb(userId)
+	if thumbCache[userId] then
+		return thumbCache[userId]
+	end
+	local ok, img = pcall(function()
+		return (Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150))
+	end)
+	if ok then
+		thumbCache[userId] = img
+		return img
+	end
+	return ""
+end
+
+UIAnim.onGui(playerGui, "RouletteGui", function(gui)
+	gui.Enabled = false
+	UIAnim.bindAll(gui)
+	UIAnim.show(gui, { "Main", "Title", "Window", "Strip", "Pointer" }, false)
+
+	local main = gui:FindFirstChild("Main", true) or gui:FindFirstChildWhichIsA("Frame")
+	local window = gui:FindFirstChild("Window", true)
+	local strip = gui:FindFirstChild("Strip", true)
+	local template = gui:FindFirstChild("Card", true)
+	local winnerFrame = gui:FindFirstChild("WinnerFrame", true)
+	local winnerName = gui:FindFirstChild("WinnerName", true)
+	local winnerAvatar = gui:FindFirstChild("WinnerAvatar", true)
+
+	if not (window and strip and template) then
+		warn("[TinyVsGiant] RouletteGui needs: Window (Frame) > Strip (Frame with UIListLayout) > Card (Frame template with Avatar + PlayerName).")
+		return
+	end
+	template.Visible = false
+	if winnerFrame then
+		winnerFrame.Visible = false
+	end
+	window.ClipsDescendants = true
+
+	local layout = strip:FindFirstChildOfClass("UIListLayout")
+	local currentSpin = 0
+
+	local function spin(cands, winnerId, spinTime)
+		currentSpin = currentSpin + 1
+		local mySpin = currentSpin
+
+		for _, c in ipairs(strip:GetChildren()) do
+			if c:GetAttribute("TVG_Clone") then
+				c:Destroy()
+			end
+		end
+		if winnerFrame then
+			winnerFrame.Visible = false
+		end
+
+		UIAnim.open(gui, main)
+		RunService.RenderStepped:Wait()
+
+		local cardW = template.Size.X.Offset
+		if cardW <= 0 then
+			cardW = 150
+		end
+		local padding = layout and layout.Padding.Offset or 0
+		local pitch = cardW + padding
+
+		local n = #cands
+		local total = math.max(40, n * 6)
+		local target = total - 4
+		local start = rng:NextInteger(1, n)
+		local order = {}
+		for i = 1, total do
+			order[i] = cands[((start + i - 2) % n) + 1]
+		end
+		local winner = nil
+		for _, c in ipairs(cands) do
+			if c.UserId == winnerId then
+				winner = c
+			end
+		end
+		order[target] = winner
+
+		local cardsById = {}
+		local targetCard = nil
+		for i = 1, total do
+			local c = order[i]
+			local card = template:Clone()
+			card.Name = "Card" .. i
+			card.Visible = true
+			card.LayoutOrder = i
+			card:SetAttribute("TVG_Clone", true)
+			local nameLabel = card:FindFirstChild("PlayerName", true)
+			if nameLabel then
+				nameLabel.Text = c.DisplayName
+			end
+			card.Parent = strip
+			cardsById[c.UserId] = cardsById[c.UserId] or {}
+			table.insert(cardsById[c.UserId], card)
+			if i == target then
+				targetCard = card
+			end
+		end
+		for userId, cards in pairs(cardsById) do
+			task.spawn(function()
+				local img = getThumb(userId)
+				for _, card in ipairs(cards) do
+					local avatar = card:FindFirstChild("Avatar", true)
+					if avatar and avatar.Parent then
+						avatar.Image = img
+					end
+				end
+			end)
+		end
+
+		local windowW = window.AbsoluteSize.X
+		if windowW <= 0 then
+			windowW = 600
+		end
+		strip.AnchorPoint = Vector2.new(0, 0.5)
+		strip.Size = UDim2.new(0, total * pitch, 1, 0)
+		local function centerOf(i)
+			return (i - 1) * pitch + cardW / 2
+		end
+		local startX = windowW / 2 - centerOf(1)
+		local endX = windowW / 2 - centerOf(target)
+		local jitter = rng:NextNumber(-cardW * 0.25, cardW * 0.25)
+		strip.Position = UDim2.new(0, startX, 0.5, 0)
+
+		local t = UIAnim.tween(strip, spinTime, { Position = UDim2.new(0, endX + jitter, 0.5, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		t.Completed:Wait()
+		if mySpin ~= currentSpin then
+			return
+		end
+		UIAnim.tween(strip, 0.3, { Position = UDim2.new(0, endX, 0.5, 0) }, Enum.EasingStyle.Back)
+		task.wait(0.35)
+
+		-- Reveal
+		if targetCard then
+			UIAnim.pulse(targetCard, 1.2, 0.4)
+		end
+		if winnerName then
+			winnerName.Text = winner.DisplayName .. " is the GIANT!"
+		end
+		if winnerAvatar then
+			winnerAvatar.Image = getThumb(winner.UserId)
+		end
+		if winnerFrame then
+			UIAnim.open(winnerFrame, winnerFrame)
+		end
+		if winner.UserId == player.UserId and main then
+			UIAnim.shake(main)
+		end
+	end
+
+	Remotes.Roulette.OnClientEvent:Connect(function(cands, winnerId, spinTime)
+		task.spawn(spin, cands, winnerId, spinTime)
+	end)
+
+	ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(function()
+		if ReplicatedStorage:GetAttribute("Phase") ~= "Roulette" and gui.Enabled then
+			currentSpin = currentSpin + 1
+			if winnerFrame then
+				UIAnim.close(winnerFrame, winnerFrame)
+			end
+			UIAnim.close(gui, main)
+		end
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX44"><Properties><string name="Name">AbilityClient</string><ProtectedString name="Source"><![CDATA[-- AbilityClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Giant: CatchButton + ShrinkButton.  Tiny: PunchButton + SpeedButton.
+-- Shows cooldowns / active time, keyboard keys Q and E also work.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local ABILITIES = {
+	{ name = "Catch", button = "CatchButton", role = "Giant", key = Enum.KeyCode.Q, label = "Catch", active = nil },
+	{ name = "Shrink", button = "ShrinkButton", role = "Giant", key = Enum.KeyCode.E, label = "Tiny", active = "ShrinkUntil" },
+	{ name = "Punch", button = "PunchButton", role = "Tiny", key = Enum.KeyCode.Q, label = "Punch", active = nil },
+	{ name = "Speed", button = "SpeedButton", role = "Tiny", key = Enum.KeyCode.E, label = "Speed", active = "SpeedUntil" },
+}
+
+UIAnim.onGui(playerGui, "AbilityGui", function(gui)
+	gui.Enabled = true
+	UIAnim.bindAll(gui)
+
+	local entries = {}
+	for _, def in ipairs(ABILITIES) do
+		local button = gui:FindFirstChild(def.button, true)
+		if button then
+			local entry = {
+				def = def,
+				button = button,
+				cdLabel = button:FindFirstChild("CooldownLabel", true),
+				cdFill = button:FindFirstChild("CooldownFill", true),
+				shown = false,
+			}
+			if entry.cdFill then
+				UIAnim.rememberSize(entry.cdFill)
+			end
+			button.Visible = false
+			button.Activated:Connect(function()
+				Remotes.Ability:FireServer(def.name)
+				UIAnim.pulse(button, 1.15, 0.2)
+			end)
+			table.insert(entries, entry)
+		end
+	end
+
+	local function currentPhaseAllows()
+		local phase = ReplicatedStorage:GetAttribute("Phase")
+		return phase == "Hiding" or phase == "Round"
+	end
+
+	RunService.Heartbeat:Connect(function()
+		local now = Workspace:GetServerTimeNow()
+		local role = player:GetAttribute("Role")
+		local live = currentPhaseAllows()
+		for _, e in ipairs(entries) do
+			local def = e.def
+			local shouldShow = live and role == def.role
+			if shouldShow and not e.shown then
+				e.shown = true
+				UIAnim.pop(e.button)
+			elseif not shouldShow and e.shown then
+				e.shown = false
+				UIAnim.hide(e.button)
+			end
+			if e.shown then
+				local cdLeft = math.max(0, (player:GetAttribute(def.name .. "ReadyAt") or 0) - now)
+				local cdTotal = math.max(0.01, player:GetAttribute(def.name .. "CD") or 1)
+				local activeLeft = 0
+				if def.active then
+					activeLeft = math.max(0, (player:GetAttribute(def.active) or 0) - now)
+				end
+				local text = def.label
+				if activeLeft > 0 then
+					text = def.label .. " " .. math.ceil(activeLeft) .. "s"
+				elseif cdLeft > 0 then
+					text = math.ceil(cdLeft) .. "s"
+				end
+				if e.cdLabel then
+					e.cdLabel.Text = text
+				elseif e.button:IsA("TextButton") and e.button.Text ~= text then
+					e.button.Text = text
+				end
+				if e.cdFill then
+					local size = UIAnim.rememberSize(e.cdFill)
+					local frac = 0
+					if activeLeft <= 0 and cdLeft > 0 then
+						frac = math.clamp(cdLeft / cdTotal, 0, 1)
+					end
+					e.cdFill.Size = UDim2.new(frac, 0, size.Y.Scale, size.Y.Offset)
+				end
+			end
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not currentPhaseAllows() then
+			return
+		end
+		local role = player:GetAttribute("Role")
+		for _, e in ipairs(entries) do
+			if e.def.role == role and input.KeyCode == e.def.key then
+				Remotes.Ability:FireServer(e.def.name)
+				UIAnim.pulse(e.button, 1.15, 0.2)
+			end
+		end
+	end)
+
+	Remotes.AbilityFx.OnClientEvent:Connect(function(kind)
+		local function find(name)
+			for _, e in ipairs(entries) do
+				if e.def.name == name then
+					return e.button
+				end
+			end
+			return nil
+		end
+		if kind == "CatchHit" then
+			UIAnim.pulse(find("Catch"), 1.4, 0.35)
+		elseif kind == "CatchMiss" then
+			UIAnim.shake(find("Catch"))
+		elseif kind == "PunchHit" then
+			UIAnim.pulse(find("Punch"), 1.4, 0.35)
+		elseif kind == "PunchMiss" then
+			UIAnim.shake(find("Punch"))
+		elseif kind == "ShrinkStart" or kind == "ShrinkEnd" then
+			UIAnim.pulse(find("Shrink"), 1.3, 0.4)
+		elseif kind == "SpeedStart" then
+			UIAnim.pulse(find("Speed"), 1.3, 0.4)
+		end
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX45"><Properties><string name="Name">ShopClient</string><ProtectedString name="Source"><![CDATA[-- ShopClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Pet / Emote / Weapon shops (opened by ProximityPrompt Parts), Robux shop (opened by an ImageButton),
+-- and the emote bar. Everything finds your objects by NAME, so nesting inside your frames is free.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local KINDS = {
+	Pet = { gui = "PetShopGui", prompt = "PetShop", items = Config.Pets },
+	Emote = { gui = "EmoteShopGui", prompt = "EmoteShop", items = Config.Emotes },
+	Weapon = { gui = "WeaponShopGui", prompt = "WeaponShop", items = Config.Weapons },
+	Robux = { gui = "RobuxShopGui", prompt = nil, items = Config.RobuxProducts },
+}
+
+local data = { Cash = 0, Pets = {}, EquippedPet = "", Emotes = {}, Weapons = {} }
+local shops = {}
+local emoteButtons = {}
+
+local function toast(text, kind)
+	-- reuse the HUD toast through the same remote path locally
+	local hud = playerGui:FindFirstChild("HudGui")
+	local label = hud and hud:FindFirstChild("NotifyLabel", true)
+	if label then
+		label.Text = text
+		label.Visible = true
+		label.TextTransparency = 0
+		task.delay(2.5, function()
+			if label.Text == text then
+				label.Visible = false
+			end
+		end)
+	end
+end
+
+-- ===== refresh button texts =====
+local function refreshShop(kind)
+	local shop = shops[kind]
+	if not shop then
+		return
+	end
+	for itemName, row in pairs(shop.rows) do
+		local button = row.button
+		if button and button:IsA("TextButton") then
+			if kind == "Robux" then
+				button.Text = "Buy"
+			elseif kind == "Pet" then
+				if data.Pets[itemName] then
+					button.Text = (data.EquippedPet == itemName) and "Equipped" or "Equip"
+				else
+					button.Text = "Buy $" .. UIAnim.number(shop.items[itemName].Price)
+				end
+			else
+				local owned = (kind == "Emote" and data.Emotes[itemName]) or (kind == "Weapon" and data.Weapons[itemName])
+				button.Text = owned and "Owned" or ("Buy $" .. UIAnim.number(shop.items[itemName].Price))
+			end
+		end
+	end
+end
+
+local function refreshEmoteBar()
+	for name, button in pairs(emoteButtons) do
+		local owned = data.Emotes[name] == true
+		if owned and not button.Visible then
+			UIAnim.pop(button)
+		elseif not owned and button.Visible then
+			button.Visible = false
+		end
+	end
+end
+
+-- ===== open / close =====
+local function closeShop(kind)
+	local shop = shops[kind]
+	if shop and shop.gui.Enabled then
+		UIAnim.close(shop.gui, shop.main)
+	end
+end
+
+local function openShop(kind)
+	local shop = shops[kind]
+	if not shop then
+		warn("[TinyVsGiant] " .. KINDS[kind].gui .. " is not built yet.")
+		return
+	end
+	if kind ~= "Robux" and (player:GetAttribute("Role") or "Lobby") ~= "Lobby" then
+		toast("Shops are only open in the lobby.", "info")
+		return
+	end
+	for otherKind in pairs(shops) do
+		if otherKind ~= kind then
+			closeShop(otherKind)
+		end
+	end
+	refreshShop(kind)
+	UIAnim.open(shop.gui, shop.main)
+	local index = 0
+	for _, row in pairs(shop.rows) do
+		index = index + 1
+		UIAnim.pop(row.frame, 0.15 + index * 0.05)
+	end
+end
+
+-- ===== build each shop =====
+local function setupShop(kind, gui)
+	local info = KINDS[kind]
+	gui.Enabled = false
+	UIAnim.bindAll(gui)
+	UIAnim.show(gui, { "Main", "Title", "CloseButton", "ItemList" }, false)
+
+	local main = gui:FindFirstChild("Main", true) or gui:FindFirstChildWhichIsA("Frame")
+	local list = gui:FindFirstChild("ItemList", true) or gui
+	local shop = { gui = gui, main = main, rows = {}, items = info.items }
+	local missing = {}
+
+	for itemName, item in pairs(info.items) do
+		local row = list:FindFirstChild(itemName, true)
+		if row and row:IsA("GuiObject") then
+			local entry = {
+				frame = row,
+				button = row:FindFirstChild("BuyButton", true) or (row:IsA("GuiButton") and row or nil),
+			}
+			local priceLabel = row:FindFirstChild("PriceLabel", true)
+			local descLabel = row:FindFirstChild("DescLabel", true)
+			local nameLabel = row:FindFirstChild("NameLabel", true)
+			if priceLabel then
+				if kind == "Robux" then
+					priceLabel.Text = UIAnim.number(item.Robux) .. " R$"
+				else
+					priceLabel.Text = "$" .. UIAnim.number(item.Price)
+				end
+			end
+			if descLabel then
+				descLabel.Text = item.Desc or ""
+			end
+			if nameLabel then
+				nameLabel.Text = itemName
+			end
+			if entry.button then
+				entry.button.Activated:Connect(function()
+					if kind == "Robux" then
+						if item.ProductId == 0 then
+							toast("Robux product not set up yet (TVG_Config > RobuxProducts).", "bad")
+							UIAnim.shake(entry.button)
+							return
+						end
+						MarketplaceService:PromptProductPurchase(player, item.ProductId)
+					else
+						local action = "Buy"
+						if kind == "Pet" and data.Pets[itemName] then
+							action = "Equip"
+						end
+						Remotes.ShopAction:FireServer(action, kind, itemName)
+						UIAnim.pulse(entry.frame, 1.06, 0.25)
+					end
+				end)
+			end
+			shop.rows[itemName] = entry
+		else
+			table.insert(missing, itemName)
+		end
+	end
+	if #missing > 0 then
+		print("[TinyVsGiant] " .. info.gui .. ": no row named " .. table.concat(missing, ", ") .. " (skipped).")
+	end
+
+	local closeButton = gui:FindFirstChild("CloseButton", true)
+	if closeButton then
+		closeButton.Activated:Connect(function()
+			closeShop(kind)
+		end)
+	end
+	shops[kind] = shop
+	refreshShop(kind)
+end
+
+for kind, info in pairs(KINDS) do
+	UIAnim.onGui(playerGui, info.gui, function(gui)
+		setupShop(kind, gui)
+	end)
+end
+
+-- ===== shop Parts with ProximityPrompt =====
+local function hookPrompt(prompt, kind)
+	if prompt:GetAttribute("TVG_Hooked") then
+		return
+	end
+	prompt:SetAttribute("TVG_Hooked", true)
+	prompt.Triggered:Connect(function(who)
+		if who == player then
+			openShop(kind)
+		end
+	end)
+end
+
+local function hookShopObject(inst)
+	for kind, info in pairs(KINDS) do
+		if info.prompt and inst.Name == info.prompt then
+			for _, d in ipairs(inst:GetDescendants()) do
+				if d:IsA("ProximityPrompt") then
+					hookPrompt(d, kind)
+				end
+			end
+			inst.DescendantAdded:Connect(function(d)
+				if d:IsA("ProximityPrompt") then
+					hookPrompt(d, kind)
+				end
+			end)
+		end
+	end
+end
+
+for _, d in ipairs(Workspace:GetDescendants()) do
+	hookShopObject(d)
+end
+Workspace.DescendantAdded:Connect(hookShopObject)
+
+-- Close shops when a round begins
+ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(function()
+	local phase = ReplicatedStorage:GetAttribute("Phase")
+	if phase == "Roulette" or phase == "Hiding" or phase == "Round" then
+		for kind in pairs(shops) do
+			closeShop(kind)
+		end
+	end
+end)
+
+-- ===== HUD: Robux shop ImageButton =====
+UIAnim.onGui(playerGui, "HudGui", function(hud)
+	local robuxButton = hud:FindFirstChild("RobuxShopButton", true)
+	if robuxButton then
+		UIAnim.idleBob(robuxButton, 5)
+		robuxButton.Activated:Connect(function()
+			if shops.Robux and shops.Robux.gui.Enabled then
+				closeShop("Robux")
+			else
+				openShop("Robux")
+			end
+		end)
+	else
+		warn("[TinyVsGiant] HudGui needs an ImageButton named RobuxShopButton.")
+	end
+end)
+
+-- ===== emote bar =====
+UIAnim.onGui(playerGui, "EmoteGui", function(gui)
+	gui.Enabled = true
+	UIAnim.bindAll(gui)
+	local lastEmote = 0
+	for name in pairs(Config.Emotes) do
+		local button = gui:FindFirstChild(name, true)
+		if not (button and button:IsA("GuiButton")) then
+			warn("[TinyVsGiant] EmoteGui has no button named '" .. name .. "' (TextButton or ImageButton), so that emote can't be used.")
+		end
+		if button and button:IsA("GuiButton") then
+			emoteButtons[name] = button
+			button.Visible = false
+			button.Activated:Connect(function()
+				if os.clock() - lastEmote < Config.EmoteCooldown then
+					UIAnim.shake(button)
+					return
+				end
+				lastEmote = os.clock()
+				Remotes.EmoteRequest:FireServer(name)
+				UIAnim.pulse(button, 1.3, 0.3)
+			end)
+		end
+	end
+	refreshEmoteBar()
+end)
+
+-- ===== data sync =====
+Remotes.ShopSync.OnClientEvent:Connect(function(newData)
+	local cashBefore = data.Cash
+	data = newData
+	for kind in pairs(shops) do
+		refreshShop(kind)
+	end
+	refreshEmoteBar()
+	if newData.Cash ~= cashBefore then
+		-- cash label is handled by HudClient via leaderstats
+		return
+	end
+end)
+Remotes.ShopAction:FireServer("Sync")
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX46"><Properties><string name="Name">EmoteClient</string><ProtectedString name="Source"><![CDATA[-- EmoteClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- When anyone emotes, everyone sees/hears:
+--   1) an animated emoji above the head (your BillboardGui named EmoteTemplate in ReplicatedStorage)
+--   2) a sound played from the player's head
+--   3) a body animation (built-in Motion, or your own AnimationId from Config.Emotes)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local SHOW_TIME = 3
+
+-- ===== body motions (only use the Root and Neck joints, so they work on R6 and R15) =====
+-- Each returns (rootOffset, neckOffset). w is a 0..1 fade in/out weight, t is seconds since start.
+local MOTIONS = {
+	Wiggle = function(t, w)
+		return CFrame.Angles(0, 0, math.sin(t * 16) * 0.3 * w), CFrame.Angles(0, math.sin(t * 20) * 0.5 * w, 0)
+	end,
+	Shake = function(t, w)
+		return CFrame.new(math.sin(t * 50) * 0.25 * w, 0, 0), CFrame.Angles(0, math.sin(t * 45) * 0.6 * w, 0)
+	end,
+	Spin = function(t, w)
+		-- exactly 3 full turns over SHOW_TIME, so it ends where it started
+		local angle = (t / SHOW_TIME) * math.pi * 2 * 3
+		local hop = math.abs(math.sin(t * 6)) * 0.8 * w
+		return CFrame.new(0, hop, 0) * CFrame.Angles(0, angle, 0), CFrame.new()
+	end,
+	Sob = function(t, w)
+		return CFrame.Angles(math.rad(-25) * w + math.sin(t * 12) * 0.08 * w, 0, 0), CFrame.Angles(math.sin(t * 12) * 0.25 * w, 0, 0)
+	end,
+	Bounce = function(t, w)
+		return CFrame.new(0, math.abs(math.sin(t * 9)) * 1.2 * w, 0) * CFrame.Angles(math.sin(t * 18) * 0.15 * w, 0, 0),
+			CFrame.Angles(math.sin(t * 18) * 0.3 * w, 0, 0)
+	end,
+	Lean = function(t, w)
+		return CFrame.Angles(math.rad(15) * w + math.sin(t * 3) * 0.05 * w, math.sin(t * 2) * 0.2 * w, 0),
+			CFrame.Angles(0, math.sin(t * 2) * 0.3 * w, 0)
+	end,
+}
+
+local activeMotions = {}
+
+local function getJoints(char)
+	local joints = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			if d.Name == "RootJoint" or d.Name == "Root" then
+				joints.Root = d
+			elseif d.Name == "Neck" then
+				joints.Neck = d
+			end
+		end
+	end
+	return joints
+end
+
+local function runMotion(char, motionName)
+	local fn = MOTIONS[motionName]
+	if not fn then
+		return
+	end
+	local previous = activeMotions[char]
+	if previous then
+		previous()
+	end
+	local joints = getJoints(char)
+	if not joints.Root or char:GetAttribute("TVG_Moving") then
+		return
+	end
+	char:SetAttribute("TVG_Moving", true)
+	local rootBase = joints.Root.C0
+	local neckBase = joints.Neck and joints.Neck.C0
+	local start = os.clock()
+	local conn = nil
+
+	local function stop()
+		if conn then
+			conn:Disconnect()
+			conn = nil
+		end
+		if joints.Root.Parent then
+			joints.Root.C0 = rootBase
+		end
+		if joints.Neck and joints.Neck.Parent then
+			joints.Neck.C0 = neckBase
+		end
+		activeMotions[char] = nil
+		char:SetAttribute("TVG_Moving", nil)
+	end
+	activeMotions[char] = stop
+
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		if t >= SHOW_TIME or not char.Parent then
+			stop()
+			return
+		end
+		local w = math.clamp(math.min(t / 0.2, (SHOW_TIME - t) / 0.25), 0, 1)
+		local rootOffset, neckOffset = fn(t, w)
+		joints.Root.C0 = rootOffset * rootBase
+		if joints.Neck then
+			joints.Neck.C0 = neckOffset * neckBase
+		end
+	end)
+end
+
+-- ===== your own animation id (optional) =====
+local function playAnimation(char, animationId)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		return false
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animationId
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(anim)
+	end)
+	if not ok or not track then
+		anim:Destroy()
+		return false
+	end
+	track.Priority = Enum.AnimationPriority.Action4
+	track:Play(0.15)
+	task.delay(SHOW_TIME, function()
+		track:Stop(0.2)
+		anim:Destroy()
+	end)
+	return true
+end
+
+-- ===== sound =====
+local function playSound(head, name, cfg)
+	local source = nil
+	local folder = ReplicatedStorage:FindFirstChild("EmoteSounds")
+	local custom = folder and folder:FindFirstChild(name)
+	if custom and custom:IsA("Sound") then
+		source = custom:Clone()
+	elseif cfg and cfg.Sound and cfg.Sound ~= "" then
+		source = Instance.new("Sound")
+		source.SoundId = cfg.Sound
+		source.Volume = cfg.Volume or 0.8
+	end
+	if not source then
+		return
+	end
+	source.Name = "TVG_EmoteSound"
+	source.RollOffMode = Enum.RollOffMode.Linear
+	source.RollOffMinDistance = 15
+	source.RollOffMaxDistance = 90
+	source.Parent = head
+	source:Play()
+	Debris:AddItem(source, math.max(SHOW_TIME + 1, 5))
+end
+
+-- ===== floating emoji =====
+local function showEmoji(head, name, emoji)
+	local template = ReplicatedStorage:FindFirstChild("EmoteTemplate")
+	if not template or not template:IsA("BillboardGui") then
+		-- no EmoteTemplate found: use a simple built-in emoji bubble so the emote still shows
+		template = Instance.new("BillboardGui")
+		template.Size = UDim2.new(0, 120, 0, 120)
+		template.StudsOffset = Vector3.new(0, 3, 0)
+		local fallback = Instance.new("TextLabel")
+		fallback.Name = "Emoji"
+		fallback.BackgroundTransparency = 1
+		fallback.Size = UDim2.new(1, 0, 1, 0)
+		fallback.TextScaled = true
+		fallback.Text = "?"
+		fallback.Parent = template
+	end
+	local old = head:FindFirstChild("TVG_Emote")
+	if old then
+		old:Destroy()
+	end
+
+	local gui = template:Clone()
+	gui.Name = "TVG_Emote"
+	gui.Adornee = head
+	gui.AlwaysOnTop = true
+	local label = gui:FindFirstChild("Emoji", true)
+	if label then
+		label.Text = emoji or (Config.Emotes[name] and Config.Emotes[name].Emoji) or "?"
+		label.Rotation = -15
+		label.TextTransparency = 1
+	end
+	local baseSize = gui.Size
+	local baseOffset = gui.StudsOffset
+	gui.Size = UDim2.new(0, 0, 0, 0)
+	gui.StudsOffset = baseOffset + Vector3.new(0, -1, 0)
+	gui.Parent = head
+
+	TweenService:Create(gui, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = baseSize, StudsOffset = baseOffset + Vector3.new(0, 1.5, 0) }):Play()
+	if label then
+		TweenService:Create(label, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+		TweenService:Create(label, TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 15 }):Play()
+	end
+	task.delay(0.35, function()
+		if gui.Parent then
+			TweenService:Create(gui, TweenInfo.new(SHOW_TIME - 0.9, Enum.EasingStyle.Linear), { StudsOffset = baseOffset + Vector3.new(0, 3, 0) }):Play()
+		end
+	end)
+	task.delay(SHOW_TIME - 0.5, function()
+		if gui.Parent and label then
+			TweenService:Create(label, TweenInfo.new(0.45), { TextTransparency = 1 }):Play()
+		end
+	end)
+	task.delay(SHOW_TIME, function()
+		if gui.Parent then
+			gui:Destroy()
+		end
+	end)
+end
+
+local function onEmote(sender, name, emoji)
+	local char = sender and sender.Character
+	local head = char and char:FindFirstChild("Head")
+	local cfg = Config.Emotes[name]
+	if not head or not cfg then
+		return
+	end
+	showEmoji(head, name, emoji)
+	playSound(head, name, cfg)
+	local usedAnimation = false
+	if cfg.Animation and cfg.Animation ~= "" then
+		usedAnimation = playAnimation(char, cfg.Animation)
+	end
+	if not usedAnimation then
+		runMotion(char, cfg.Motion)
+	end
+end
+
+Remotes.EmoteBroadcast.OnClientEvent:Connect(onEmote)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX47"><Properties><string name="Name">WeaponClient</string><ProtectedString name="Source"><![CDATA[-- WeaponClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Sends Sword / Gun / Grappling clicks to the server and moves you for the grapple pull.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+local mouse = player:GetMouse()
+
+local hooked = setmetatable({}, { __mode = "k" })
+
+local function hookTool(tool)
+	if not tool:IsA("Tool") or hooked[tool] or not Config.Weapons[tool.Name] then
+		return
+	end
+	hooked[tool] = true
+	tool.Activated:Connect(function()
+		Remotes.WeaponAction:FireServer(tool.Name, mouse.Hit.Position)
+	end)
+end
+
+local function watch(container)
+	for _, child in ipairs(container:GetChildren()) do
+		hookTool(child)
+	end
+	container.ChildAdded:Connect(hookTool)
+end
+
+local function onCharacter(char)
+	watch(char)
+end
+
+task.spawn(function()
+	local backpack = player:WaitForChild("Backpack")
+	watch(backpack)
+	player.CharacterAdded:Connect(function(char)
+		onCharacter(char)
+		watch(player:WaitForChild("Backpack"))
+	end)
+	if player.Character then
+		onCharacter(player.Character)
+	end
+end)
+
+-- Grapple pull (client owns the character, so movement is done here)
+local pulling = false
+Remotes.WeaponFx.OnClientEvent:Connect(function(kind, position, speed)
+	if kind ~= "Grapple" or pulling then
+		return
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	pulling = true
+	local started = os.clock()
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		local r = char and char:FindFirstChild("HumanoidRootPart")
+		if not r or os.clock() - started > 1.2 then
+			conn:Disconnect()
+			pulling = false
+			return
+		end
+		local delta = position - r.Position
+		if delta.Magnitude < 6 then
+			conn:Disconnect()
+			pulling = false
+			return
+		end
+		r.AssemblyLinearVelocity = delta.Unit * speed + Vector3.new(0, 12, 0)
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX48"><Properties><string name="Name">AbilityAnimClient</string><ProtectedString name="Source"><![CDATA[-- AbilityAnimClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Plays an animation on the player's character when they use Catch, Punch, Tiny (Shrink) or Speed.
+-- Everyone sees it. Order used:
+--   1) a KeyframeSequence in ReplicatedStorage > AbilityAnimations named Catch / Punch / Shrink / Speed
+--   2) an AnimationId from Config.AbilityAnimations
+--   3) a built-in body move
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
+
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+-- Built-in moves. p goes 0 -> 1 over the duration, s is the character's size (1 = normal).
+-- They only use the Root and Neck joints, so they work on R6 and R15.
+-- In the root's frame: forward is -Z, and a NEGATIVE X angle leans the body forward.
+local MOTIONS = {
+	Lunge = function(p, s)
+		local k = math.sin(p * math.pi)
+		return CFrame.new(0, 0, -1.6 * s * k) * CFrame.Angles(-0.7 * k, 0, 0), CFrame.Angles(-0.3 * k, 0, 0)
+	end,
+	Jab = function(p, s)
+		local k = math.sin(p * math.pi)
+		return CFrame.new(0, 0, -1.2 * s * k) * CFrame.Angles(-0.4 * k, 0, 0), CFrame.new()
+	end,
+	Twirl = function(p, s)
+		local k = math.sin(p * math.pi)
+		return CFrame.new(0, 1.2 * s * k, 0) * CFrame.Angles(0, p * math.pi * 2, 0), CFrame.new()
+	end,
+	Dash = function(p, s)
+		local k = math.sin(p * math.pi)
+		return CFrame.new(0, 0, -0.8 * s * k) * CFrame.Angles(-0.45 * k, 0, 0), CFrame.Angles(-0.2 * k, 0, 0)
+	end,
+}
+
+local function getJoints(char)
+	local joints = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			if d.Name == "RootJoint" or d.Name == "Root" then
+				joints.Root = d
+			elseif d.Name == "Neck" then
+				joints.Neck = d
+			end
+		end
+	end
+	return joints
+end
+
+local function runMotion(char, motionName, duration)
+	local fn = MOTIONS[motionName]
+	local rootPart = char:FindFirstChild("HumanoidRootPart")
+	if not fn or not rootPart or char:GetAttribute("TVG_Moving") then
+		return
+	end
+	local joints = getJoints(char)
+	if not joints.Root then
+		return
+	end
+	char:SetAttribute("TVG_Moving", true)
+	local size = math.max(0.2, rootPart.Size.Y / 2)
+	local rootBase = joints.Root.C0
+	local neckBase = joints.Neck and joints.Neck.C0
+	local start = os.clock()
+	local conn = nil
+
+	local function stop()
+		if conn then
+			conn:Disconnect()
+			conn = nil
+		end
+		if joints.Root.Parent then
+			joints.Root.C0 = rootBase
+		end
+		if joints.Neck and joints.Neck.Parent then
+			joints.Neck.C0 = neckBase
+		end
+		char:SetAttribute("TVG_Moving", nil)
+	end
+
+	conn = RunService.RenderStepped:Connect(function()
+		local p = (os.clock() - start) / duration
+		if p >= 1 or not char.Parent then
+			stop()
+			return
+		end
+		local rootOffset, neckOffset = fn(p, size)
+		joints.Root.C0 = rootOffset * rootBase
+		if joints.Neck then
+			joints.Neck.C0 = neckOffset * neckBase
+		end
+	end)
+end
+
+local registered = {}
+
+-- Turns a KeyframeSequence into an id the Animator can play (cached per sequence)
+local function idForSequence(sequence)
+	if registered[sequence] then
+		return registered[sequence]
+	end
+	local ok, result = pcall(function()
+		return KeyframeSequenceProvider:RegisterKeyframeSequence(sequence)
+	end)
+	if not ok or result == nil then
+		warn("[TinyVsGiant] Could not register KeyframeSequence '" .. sequence.Name .. "'.")
+		return nil
+	end
+	local id = result
+	if typeof(id) ~= "string" then
+		id = id.Uri
+	end
+	registered[sequence] = id
+	return id
+end
+
+local function findSequence(abilityName)
+	local folder = ReplicatedStorage:FindFirstChild("AbilityAnimations")
+	local sequence = folder and folder:FindFirstChild(abilityName)
+	if sequence and sequence:IsA("KeyframeSequence") then
+		return sequence
+	end
+	return nil
+end
+
+local function playAnimation(char, animationId)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		return false
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animationId
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(anim)
+	end)
+	if not ok or not track then
+		anim:Destroy()
+		return false
+	end
+	track.Priority = Enum.AnimationPriority.Action4
+	track.Looped = false
+	track:Play(0.1)
+	track.Stopped:Connect(function()
+		anim:Destroy()
+	end)
+	return true
+end
+
+Remotes.AbilityPlay.OnClientEvent:Connect(function(sender, abilityName)
+	local char = sender and sender.Character
+	local cfg = Config.AbilityAnimations and Config.AbilityAnimations[abilityName]
+	if not char or not cfg then
+		return
+	end
+	local sequence = findSequence(abilityName)
+	if sequence then
+		local id = idForSequence(sequence)
+		if id and playAnimation(char, id) then
+			return
+		end
+	end
+	if cfg.Animation and cfg.Animation ~= "" and playAnimation(char, cfg.Animation) then
+		return
+	end
+	runMotion(char, cfg.Motion, cfg.Duration or 0.5)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX49"><Properties><string name="Name">AdminClient</string><ProtectedString name="Source"><![CDATA[-- AdminClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Admin command bar + Commands List. Only admins can see the Open button.
+-- Your ScreenGui "AdminGui" needs:
+--   OpenButton (button)  CommandsButton (button, can be here OR inside Main)  Main (Frame): Title, CloseButton, CommandBox (TextBox), RunButton, CommandsButton, OutputList (ScrollingFrame) > LineTemplate (TextLabel)
+--   CommandsFrame (Frame): Title, CloseButton, ListFrame (ScrollingFrame) > CommandTemplate (TextLabel, or a Frame with UsageLabel + DescLabel)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Config = require(ReplicatedStorage:WaitForChild("TVG_Config"))
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local COLORS = {
+	info = Color3.fromRGB(235, 235, 245),
+	good = Color3.fromRGB(110, 235, 130),
+	bad = Color3.fromRGB(255, 110, 110),
+}
+
+UIAnim.onGui(playerGui, "AdminGui", function(gui)
+	UIAnim.bindAll(gui)
+
+	local openButton = gui:FindFirstChild("OpenButton", true)
+	local main = gui:FindFirstChild("Main", true)
+	local commandsFrame = gui:FindFirstChild("CommandsFrame", true)
+	local commandBox = gui:FindFirstChild("CommandBox", true)
+	local runButton = gui:FindFirstChild("RunButton", true)
+	local commandsButton = gui:FindFirstChild("CommandsButton", true)
+	local outputList = gui:FindFirstChild("OutputList", true)
+	local lineTemplate = outputList and outputList:FindFirstChild("LineTemplate", true)
+	local listFrame = commandsFrame and commandsFrame:FindFirstChild("ListFrame", true)
+	local commandTemplate = listFrame and listFrame:FindFirstChild("CommandTemplate", true)
+
+	if not (openButton and main) then
+		warn("[TinyVsGiant] AdminGui needs OpenButton and Main.")
+		return
+	end
+
+	if lineTemplate then
+		lineTemplate.Visible = false
+	end
+	if commandTemplate then
+		commandTemplate.Visible = false
+	end
+	if main then
+		main.Visible = false
+	end
+	if commandsFrame then
+		commandsFrame.Visible = false
+	end
+
+	local function isAdmin()
+		return player:GetAttribute("IsAdmin") == true
+	end
+
+	-- ===== window helpers (the ScreenGui itself stays on so the Open button can show) =====
+	local function openFrame(frame)
+		if frame and isAdmin() then
+			UIAnim.open(nil, frame)
+		end
+	end
+	local function closeFrame(frame)
+		if frame and UIAnim.isOpen(frame) then
+			UIAnim.close(nil, frame, function()
+				frame.Visible = false
+			end)
+		elseif frame then
+			frame.Visible = false
+		end
+	end
+	local function toggleMain()
+		if UIAnim.isOpen(main) then
+			closeFrame(main)
+			closeFrame(commandsFrame)
+		else
+			openFrame(main)
+		end
+	end
+
+	-- ===== only admins see the button / GUI =====
+	local function refreshAccess()
+		local admin = isAdmin()
+		gui.Enabled = admin
+		openButton.Visible = admin
+		-- a CommandsButton placed outside Main (next to OpenButton) is shown to admins only
+		if commandsButton and not commandsButton:IsDescendantOf(main) then
+			commandsButton.Visible = admin
+		end
+		if not admin then
+			closeFrame(main)
+			closeFrame(commandsFrame)
+		end
+	end
+	refreshAccess()
+	player:GetAttributeChangedSignal("IsAdmin"):Connect(refreshAccess)
+
+	openButton.Activated:Connect(toggleMain)
+	local mainClose = main:FindFirstChild("CloseButton", true)
+	if mainClose then
+		mainClose.Activated:Connect(function()
+			closeFrame(main)
+			closeFrame(commandsFrame)
+		end)
+	end
+
+	-- ===== output lines =====
+	local function addLine(text, kind)
+		if not outputList then
+			return
+		end
+		local line = nil
+		if lineTemplate then
+			line = lineTemplate:Clone()
+			line.Name = "Line"
+		else
+			line = Instance.new("TextLabel")
+			line.BackgroundTransparency = 1
+			line.Size = UDim2.new(1, -8, 0, 22)
+			line.Font = Enum.Font.Gotham
+			line.TextSize = 16
+			line.TextXAlignment = Enum.TextXAlignment.Left
+		end
+		line.Text = text
+		line.TextColor3 = COLORS[kind] or COLORS.info
+		line.LayoutOrder = os.clock() * 1000
+		line.Visible = true
+		line.Parent = outputList
+		local count = 0
+		for _, c in ipairs(outputList:GetChildren()) do
+			if c.Name == "Line" then
+				count = count + 1
+			end
+		end
+		if count > 60 then
+			for _, c in ipairs(outputList:GetChildren()) do
+				if c.Name == "Line" then
+					c:Destroy()
+					break
+				end
+			end
+		end
+		if outputList:IsA("ScrollingFrame") then
+			task.defer(function()
+				outputList.CanvasPosition = Vector2.new(0, 1e6)
+			end)
+		end
+	end
+
+	Remotes.AdminReply.OnClientEvent:Connect(function(text, kind)
+		if type(text) == "string" then
+			addLine(text, kind)
+		end
+	end)
+
+	-- ===== run a command =====
+	local function run()
+		if not isAdmin() or not commandBox then
+			return
+		end
+		local text = commandBox.Text
+		if text == "" then
+			return
+		end
+		addLine("> " .. text, "info")
+		Remotes.AdminCommand:FireServer(text)
+		commandBox.Text = ""
+	end
+	if commandBox then
+		commandBox.ClearTextOnFocus = false
+		commandBox.FocusLost:Connect(function(enterPressed)
+			if enterPressed then
+				run()
+				commandBox:CaptureFocus()
+			end
+		end)
+	end
+	if runButton then
+		runButton.Activated:Connect(run)
+	end
+
+	-- ===== Commands List =====
+	if commandsFrame and listFrame then
+		for index, entry in ipairs(Config.AdminCommands) do
+			local row = nil
+			if commandTemplate then
+				row = commandTemplate:Clone()
+				row.Name = "Command_" .. index
+				local usage = row:FindFirstChild("UsageLabel", true)
+				local desc = row:FindFirstChild("DescLabel", true)
+				if usage and desc then
+					usage.Text = entry[1]
+					desc.Text = entry[2]
+				elseif row:IsA("TextLabel") or row:IsA("TextButton") then
+					row.Text = entry[1] .. "  -  " .. entry[2]
+				end
+				if row:IsA("GuiButton") then
+					row.Activated:Connect(function()
+						if commandBox then
+							commandBox.Text = string.match(entry[1], "^%S+") .. " "
+							commandBox:CaptureFocus()
+						end
+					end)
+				end
+			else
+				row = Instance.new("TextLabel")
+				row.Name = "Command_" .. index
+				row.BackgroundTransparency = 1
+				row.Size = UDim2.new(1, -8, 0, 22)
+				row.Font = Enum.Font.Gotham
+				row.TextSize = 16
+				row.TextXAlignment = Enum.TextXAlignment.Left
+				row.TextColor3 = COLORS.info
+				row.Text = entry[1] .. "  -  " .. entry[2]
+			end
+			row.LayoutOrder = index
+			row.Visible = true
+			row.Parent = listFrame
+		end
+		local listClose = commandsFrame:FindFirstChild("CloseButton", true)
+		if listClose then
+			listClose.Activated:Connect(function()
+				closeFrame(commandsFrame)
+			end)
+		end
+	end
+	if commandsButton then
+		commandsButton.Activated:Connect(function()
+			if UIAnim.isOpen(commandsFrame) then
+				closeFrame(commandsFrame)
+			else
+				openFrame(commandsFrame)
+			end
+		end)
+	end
+
+	-- ===== hotkey =====
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not isAdmin() then
+			return
+		end
+		if input.KeyCode == Config.Admin.Hotkey then
+			toggleMain()
+		end
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX50"><Properties><string name="Name">PollClient</string><ProtectedString name="Source"><![CDATA[-- PollClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Shows the Server Poll / Global Poll to every player and sends their vote.
+-- Your ScreenGui "PollGui" needs:
+--   Main (Frame): QuestionLabel (TextLabel), TimerLabel (TextLabel), OptionList (Frame or ScrollingFrame with a UIListLayout)
+--   OptionList > OptionTemplate (TextButton). Optional inside it: OptionLabel (TextLabel) and CountLabel (TextLabel)
+--   Optional: GlobalLabel (TextLabel, shown only for Global polls)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+UIAnim.onGui(playerGui, "PollGui", function(gui)
+	gui.Enabled = false
+	UIAnim.bindAll(gui)
+	UIAnim.show(gui, { "Main", "QuestionLabel", "TimerLabel", "OptionList" }, false)
+
+	local main = gui:FindFirstChild("Main", true) or gui:FindFirstChildWhichIsA("Frame")
+	local questionLabel = gui:FindFirstChild("QuestionLabel", true)
+	local timerLabel = gui:FindFirstChild("TimerLabel", true)
+	local globalLabel = gui:FindFirstChild("GlobalLabel", true)
+	local list = gui:FindFirstChild("OptionList", true)
+	local template = list and list:FindFirstChild("OptionTemplate", true)
+	if not (list and template) then
+		warn("[TinyVsGiant] PollGui needs OptionList with an OptionTemplate (TextButton) inside it.")
+		return
+	end
+	template.Visible = false
+
+	local currentId = nil
+	local endAt = 0
+	local rows = {}
+	local myVote = nil
+	local ended = false
+
+	local function clearRows()
+		for _, row in ipairs(rows) do
+			row.button:Destroy()
+		end
+		rows = {}
+	end
+
+	local function setCounts(counts)
+		for i, row in ipairs(rows) do
+			local n = counts and counts[i] or 0
+			if row.countLabel then
+				row.countLabel.Text = tostring(n)
+			elseif row.textLabel == row.button then
+				row.button.Text = (myVote == i and "> " or "") .. row.name .. "  (" .. n .. ")"
+			end
+		end
+	end
+
+	local function markVote()
+		for i, row in ipairs(rows) do
+			if row.textLabel and row.textLabel ~= row.button then
+				row.textLabel.Text = (myVote == i and "> " or "") .. row.name
+			end
+		end
+	end
+
+	Remotes.PollStart.OnClientEvent:Connect(function(id, question, options, pollEnd, isGlobal)
+		currentId = id
+		endAt = pollEnd
+		myVote = nil
+		ended = false
+		clearRows()
+		if questionLabel then
+			questionLabel.Text = question
+		end
+		if globalLabel then
+			globalLabel.Visible = isGlobal == true
+		end
+		for i, optionName in ipairs(options) do
+			local button = template:Clone()
+			button.Name = "Option" .. i
+			button.LayoutOrder = i
+			button.Visible = true
+			local textLabel = button:FindFirstChild("OptionLabel", true)
+			local countLabel = button:FindFirstChild("CountLabel", true)
+			if textLabel then
+				textLabel.Text = optionName
+			elseif button:IsA("TextButton") then
+				button.Text = optionName
+				textLabel = button
+			end
+			if countLabel then
+				countLabel.Text = "0"
+			end
+			button.Parent = list
+			local row = { button = button, name = optionName, textLabel = textLabel, countLabel = countLabel }
+			rows[i] = row
+			if button:IsA("GuiButton") then
+				UIAnim.bindButton(button)
+				button.Activated:Connect(function()
+					if ended or currentId ~= id then
+						return
+					end
+					myVote = i
+					Remotes.PollVote:FireServer(id, i)
+					markVote()
+					UIAnim.pulse(button, 1.08, 0.25)
+				end)
+			end
+		end
+		UIAnim.open(gui, main)
+		task.spawn(function()
+			while currentId == id and not ended do
+				local left = math.max(0, math.ceil(endAt - Workspace:GetServerTimeNow()))
+				if timerLabel then
+					timerLabel.Text = tostring(left) .. "s"
+				end
+				task.wait(0.25)
+			end
+		end)
+	end)
+
+	Remotes.PollUpdate.OnClientEvent:Connect(function(id, counts)
+		if id == currentId then
+			setCounts(counts)
+		end
+	end)
+
+	Remotes.PollEnd.OnClientEvent:Connect(function(id, counts)
+		if id ~= currentId then
+			return
+		end
+		ended = true
+		setCounts(counts)
+		if timerLabel then
+			timerLabel.Text = "Done"
+		end
+		task.delay(5, function()
+			if currentId == id then
+				UIAnim.close(gui, main, function()
+					clearRows()
+				end)
+			end
+		end)
+	end)
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX51"><Properties><string name="Name">MessageClient</string><ProtectedString name="Source"><![CDATA[-- MessageClient (LocalScript) | StarterPlayer > StarterPlayerScripts
+-- Shows admin messages (Global Message / announce) in YOUR MessageGui, for every player.
+-- Your ScreenGui "MessageGui" needs:
+--   Main (Frame): MessageLabel (TextLabel). Optional: SenderLabel (TextLabel), CloseButton (button)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local UIAnim = require(ReplicatedStorage:WaitForChild("UIAnim"))
+local Remotes = ReplicatedStorage:WaitForChild("TVG_Remotes")
+
+local SENDER_TEXT = { Global = "GLOBAL MESSAGE", Server = "SERVER MESSAGE" }
+
+UIAnim.onGui(playerGui, "MessageGui", function(gui)
+	gui.Enabled = false
+	UIAnim.bindAll(gui)
+	UIAnim.show(gui, { "Main", "MessageLabel" }, false)
+
+	local main = gui:FindFirstChild("Main", true) or gui:FindFirstChildWhichIsA("Frame")
+	local messageLabel = gui:FindFirstChild("MessageLabel", true)
+	local senderLabel = gui:FindFirstChild("SenderLabel", true)
+	local closeButton = gui:FindFirstChild("CloseButton", true)
+	if not (main and messageLabel) then
+		warn("[TinyVsGiant] MessageGui needs Main (Frame) with a MessageLabel (TextLabel) inside.")
+		return
+	end
+
+	local queue = {}
+	local showing = false
+	local skip = false
+
+	local function showNext()
+		if showing then
+			return
+		end
+		showing = true
+		task.spawn(function()
+			while #queue > 0 do
+				local item = table.remove(queue, 1)
+				skip = false
+				messageLabel.Text = item.text
+				if senderLabel then
+					senderLabel.Text = SENDER_TEXT[item.scope] or "MESSAGE"
+				end
+				UIAnim.open(gui, main)
+				local seconds = math.clamp(4 + #item.text / 18, 5, 14)
+				local t0 = os.clock()
+				while os.clock() - t0 < seconds and not skip do
+					task.wait(0.1)
+				end
+				local finished = false
+				UIAnim.close(gui, main, function()
+					finished = true
+				end)
+				local waited = 0
+				while not finished and waited < 1 do
+					task.wait(0.05)
+					waited = waited + 0.05
+				end
+			end
+			showing = false
+		end)
+	end
+
+	if closeButton then
+		closeButton.Activated:Connect(function()
+			skip = true
+		end)
+	end
+
+	Remotes.AdminMessage.OnClientEvent:Connect(function(text, scope)
+		if type(text) ~= "string" then
+			return
+		end
+		table.insert(queue, { text = string.sub(text, 1, 200), scope = scope })
+		showNext()
+	end)
+end)
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterCharacterScripts" referent="RBX54"><Properties><string name="Name">StarterCharacterScripts</string></Properties></Item></Item></roblox>
